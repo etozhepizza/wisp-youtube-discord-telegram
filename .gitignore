@@ -1,0 +1,25 @@
+# Compiled binaries & debug artifacts
+*.exe
+*.dll
+*.pdb
+
+# Local user configs & logs
+*.ini
+*.log
+
+# External Flowseal Zapret runtime files & portable output bundle
+WISP-Portable/
+bin/
+lists/
+lua/
+utils/
+*.bat
+
+# Tooling / IDE / OS caches
+__pycache__/
+*.pyc
+.vs/
+*.user
+Thumbs.db
+.DS_Store
+desktop.ini
