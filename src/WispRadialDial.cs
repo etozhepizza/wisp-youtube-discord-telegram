@@ -34,7 +34,6 @@ namespace ZapretGUI
         private float _dragTotalMoved;
         private float _dragEstVel;
 
-        private bool _isHovered;
         private bool _isHelpActive;
         private int _hoveredButton; // 0 = none, 1 = prev, 2 = next, 3 = help
         private int _pressedButton;
@@ -102,7 +101,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             BackColor = Color.Transparent;
-            Size = new Size(314, 160);
+            Size = UiScale.Sz(314, 160);
             Cursor = Cursors.Hand;
         }
 
@@ -173,17 +172,17 @@ namespace ZapretGUI
 
         public Rectangle HelpBadgeBounds
         {
-            get { return new Rectangle(284, 12, 18, 18); }
+            get { return UiScale.Rect(284, 12, 18, 18); }
         }
 
         private Rectangle PrevButtonBounds
         {
-            get { return new Rectangle(162, 50, 22, 22); }
+            get { return UiScale.Rect(162, 50, 22, 22); }
         }
 
         private Rectangle NextButtonBounds
         {
-            get { return new Rectangle(162, 88, 22, 22); }
+            get { return UiScale.Rect(162, 88, 22, 22); }
         }
 
         public void SetProfiles(List<ZapretProfile> profiles, int initialIndex)
@@ -395,14 +394,12 @@ namespace ZapretGUI
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
-            _isHovered = true;
             Invalidate();
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            _isHovered = false;
             _hoveredButton = 0;
             _pressedButton = 0;
             _wheelAccum = 0;
@@ -434,7 +431,7 @@ namespace ZapretGUI
                 return;
             }
 
-            if (e.X <= 156)
+            if (e.X <= UiScale.Px(156))
             {
                 _isDraggingWheel = true;
                 _isCoasting = false;
@@ -457,7 +454,7 @@ namespace ZapretGUI
                 _dragLastY = e.Y;
                 _dragTotalMoved += Math.Abs(dy);
 
-                float deltaUnits = -dy / 33.0f;
+                float deltaUnits = -dy / (33.0f * UiScale.Factor);
                 float nextPos = _anglePos + deltaUnits;
                 float maxIdx = Math.Max(0, _profiles.Count - 1);
                 if (nextPos < 0f)
@@ -527,13 +524,14 @@ namespace ZapretGUI
                 _isDraggingWheel = false;
                 Capture = false;
 
-                if (_dragTotalMoved < 5f)
+                if (_dragTotalMoved < 5f * UiScale.Factor)
                 {
                     // Treat as click on wheel item: jump smoothly to clicked radial angle
+                    float s = UiScale.Factor;
                     float cy = Height * 0.5f;
-                    float dx = e.X - WheelCenterX;
+                    float dx = e.X - WheelCenterX * s;
                     float dy = e.Y - cy;
-                    if (dx > 8f)
+                    if (dx > 8f * s)
                     {
                         float deg = (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI);
                         int deltaIdx = (int)Math.Round(deg / StepDeg);
@@ -640,14 +638,17 @@ namespace ZapretGUI
             _cachedSurfaceRevision = UiTheme.ThemeRevision;
             _surfaceCacheBuilt = true;
 
+            float s = UiScale.Factor;
             Color surf = UiTheme.Surface;
             Color surfClear = Color.FromArgb(0, surf);
-            _topFadeBrush = new LinearGradientBrush(new PointF(0f, 0f), new PointF(0f, 26f), surf, surfClear);
-            _botFadeBrush = new LinearGradientBrush(new PointF(0f, Height - 26f), new PointF(0f, Height), surfClear, surf);
+            float fadeH = 26f * s;
+            _topFadeBrush = new LinearGradientBrush(new PointF(0f, 0f), new PointF(0f, fadeH), surf, surfClear);
+            _botFadeBrush = new LinearGradientBrush(new PointF(0f, Height - fadeH), new PointF(0f, Height), surfClear, surf);
 
             Color divCol = UiTheme.SurfaceBorder;
             Color divClear = Color.FromArgb(0, divCol);
-            _dividerBrush = new LinearGradientBrush(new PointF(DividerX, 16f), new PointF(DividerX, Height - 16f), divClear, divCol);
+            float divX = DividerX * s;
+            _dividerBrush = new LinearGradientBrush(new PointF(divX, 16f * s), new PointF(divX, Height - 16f * s), divClear, divCol);
             ColorBlend cb = new ColorBlend(3);
             cb.Positions = new float[] { 0.0f, 0.5f, 1.0f };
             cb.Colors = new Color[] { divClear, divCol, divClear };
@@ -660,14 +661,16 @@ namespace ZapretGUI
             if (_auraBmp != null) { _auraBmp.Dispose(); _auraBmp = null; }
             _cachedAuraAccent = accent;
 
-            _auraBmp = new Bitmap(142, 128, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            int aw = UiScale.Px(142);
+            int ah = UiScale.Px(128);
+            _auraBmp = new Bitmap(aw, ah, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             using (Graphics ag = Graphics.FromImage(_auraBmp))
             {
                 ag.SmoothingMode = SmoothingMode.AntiAlias;
                 ag.Clear(Color.Transparent);
                 using (GraphicsPath auraPath = new GraphicsPath())
                 {
-                    auraPath.AddEllipse(0f, 0f, 142f, 128f);
+                    auraPath.AddEllipse(0f, 0f, aw, ah);
                     using (PathGradientBrush pgb = new PathGradientBrush(auraPath))
                     {
                         pgb.CenterColor = Color.FromArgb(30, accent);
@@ -696,32 +699,44 @@ namespace ZapretGUI
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
+            float s = UiScale.Factor;
+            float wcx = WheelCenterX * s;
+            float innerR = InnerRingRadius * s;
+            float dotR = DotRingRadius * s;
+            float minTickIn = MinorTickIn * s;
+            float minTickOut = MinorTickOut * s;
+            float majTickIn = MajorTickIn * s;
+            float majTickOut = MajorTickOut * s;
+            float lblR = LabelRadius * s;
+            float divX = DividerX * s;
+            float wheelClipW = 158f * s;
+            float fadeH = 26f * s;
             float cy = Height * 0.5f;
             ZapretProfile current = (_targetIndex >= 0 && _targetIndex < _profiles.Count) ? _profiles[_targetIndex] : null;
             Color accent = ActiveAccentColor(current);
             EnsureAuraBitmap(accent);
 
             RectangleF clipRect = new RectangleF(1f, 1f, Width - 2f, Height - 2f);
-            using (GraphicsPath clipPath = GraphicsHelper.CreateRoundedRect(clipRect, 12.5f))
+            using (GraphicsPath clipPath = GraphicsHelper.CreateRoundedRect(clipRect, 12.5f * s))
             {
                 GraphicsState rootState = g.Save();
                 g.SetClip(clipPath);
 
                 // Left wheel half clip
                 GraphicsState wheelState = g.Save();
-                g.SetClip(new RectangleF(0f, 0f, 158f, Height), CombineMode.Intersect);
+                g.SetClip(new RectangleF(0f, 0f, wheelClipW, Height), CombineMode.Intersect);
 
                 // Cached radial aura behind reticle
                 if (_auraBmp != null)
                 {
-                    g.DrawImageUnscaled(_auraBmp, 20, (int)Math.Round(cy - 64f));
+                    g.DrawImageUnscaled(_auraBmp, UiScale.Px(20), (int)Math.Round(cy - _auraBmp.Height * 0.5f));
                 }
 
                 // Concentric inner hairline ring (reference inner wheel ring)
                 Color ringCol = UiTheme.SurfaceBorderStrong;
-                using (Pen ringPen = new Pen(ringCol, 1.0f))
+                using (Pen ringPen = new Pen(ringCol, Math.Max(1f, s)))
                 {
-                    g.DrawEllipse(ringPen, WheelCenterX - InnerRingRadius, cy - InnerRingRadius, InnerRingRadius * 2f, InnerRingRadius * 2f);
+                    g.DrawEllipse(ringPen, wcx - innerR, cy - innerR, innerR * 2f, innerR * 2f);
                 }
 
                 // Orbiting dots + minor & major radial ticks
@@ -731,9 +746,9 @@ namespace ZapretGUI
                 Color dimTickCol = UiTheme.SliderTickDim;
                 Color dotDimCol = UiTheme.TextWhisper;
 
-                using (Pen minorPen = new Pen(dimTickCol, 1.0f))
-                using (Pen majorDimPen = new Pen(dimTickCol, 1.4f))
-                using (Pen majorLitPen = new Pen(accent, 1.8f))
+                using (Pen minorPen = new Pen(dimTickCol, Math.Max(1f, s)))
+                using (Pen majorDimPen = new Pen(dimTickCol, 1.4f * s))
+                using (Pen majorLitPen = new Pen(accent, 1.8f * s))
                 using (SolidBrush dotBrush = new SolidBrush(dotDimCol))
                 using (SolidBrush dotLitBrush = new SolidBrush(accent))
                 {
@@ -761,23 +776,23 @@ namespace ZapretGUI
                             bool validProfile = (profIdx >= 0 && profIdx < _profiles.Count);
                             bool isCenter = Math.Abs(deltaDeg) < StepDeg * 0.45f;
 
-                            float x1 = WheelCenterX + cos * MajorTickIn;
-                            float y1 = cy + sin * MajorTickIn;
-                            float x2 = WheelCenterX + cos * MajorTickOut;
-                            float y2 = cy + sin * MajorTickOut;
+                            float x1 = wcx + cos * majTickIn;
+                            float y1 = cy + sin * majTickIn;
+                            float x2 = wcx + cos * majTickOut;
+                            float y2 = cy + sin * majTickOut;
                             g.DrawLine((validProfile && isCenter) ? majorLitPen : majorDimPen, x1, y1, x2, y2);
 
-                            float dx = WheelCenterX + cos * DotRingRadius;
-                            float dy = cy + sin * DotRingRadius;
-                            float dr = (validProfile && isCenter) ? 1.8f : 1.15f;
+                            float dx = wcx + cos * dotR;
+                            float dy = cy + sin * dotR;
+                            float dr = ((validProfile && isCenter) ? 1.8f : 1.15f) * s;
                             g.FillEllipse((validProfile && isCenter) ? dotLitBrush : dotBrush, dx - dr, dy - dr, dr * 2f, dr * 2f);
                         }
                         else
                         {
-                            float x1 = WheelCenterX + cos * MinorTickIn;
-                            float y1 = cy + sin * MinorTickIn;
-                            float x2 = WheelCenterX + cos * MinorTickOut;
-                            float y2 = cy + sin * MinorTickOut;
+                            float x1 = wcx + cos * minTickIn;
+                            float y1 = cy + sin * minTickIn;
+                            float x2 = wcx + cos * minTickOut;
+                            float y2 = cy + sin * minTickOut;
                             g.DrawLine(minorPen, x1, y1, x2, y2);
                         }
                     }
@@ -802,22 +817,22 @@ namespace ZapretGUI
                         Font fnt = isFocus ? _labelActiveFont : _labelFont;
 
                         GraphicsState itemSt = g.Save();
-                        g.TranslateTransform(WheelCenterX, cy);
+                        g.TranslateTransform(wcx, cy);
                         g.RotateTransform(deltaDeg);
-                        g.DrawString(_profiles[i].DisplayName, fnt, tb, new RectangleF(LabelRadius, -12f, 64f, 24f), _sfNear);
+                        g.DrawString(_profiles[i].DisplayName, fnt, tb, new RectangleF(lblR, -12f * s, 68f * s, 24f * s), _sfNear);
                         g.Restore(itemSt);
                     }
                 }
 
                 // Cached top/bottom vignette fades on wheel drum edge
-                g.FillRectangle(_topFadeBrush, 0f, 0f, 158f, 26f);
-                g.FillRectangle(_botFadeBrush, 0f, Height - 26f, 158f, 26f);
+                g.FillRectangle(_topFadeBrush, 0f, 0f, wheelClipW, fadeH);
+                g.FillRectangle(_botFadeBrush, 0f, Height - fadeH, wheelClipW, fadeH);
 
                 // Stationary 3 o'clock Stadium Pill Reticle [ ALT N  ◀ ]
-                float pulseExpand = _reticlePulse * 1.8f;
-                float pillX = 62f - pulseExpand * 0.5f;
-                float pillW = 90f + pulseExpand;
-                float pillH = 30f + pulseExpand * 0.6f;
+                float pulseExpand = _reticlePulse * 1.8f * s;
+                float pillX = 62f * s - pulseExpand * 0.5f;
+                float pillW = 90f * s + pulseExpand;
+                float pillH = 30f * s + pulseExpand * 0.6f;
                 float pillY = cy - pillH * 0.5f;
                 RectangleF pillRect = new RectangleF(pillX, pillY, pillW, pillH);
 
@@ -827,18 +842,18 @@ namespace ZapretGUI
 
                 using (GraphicsPath pillPath = GraphicsHelper.CreateRoundedRect(pillRect, pillH * 0.5f))
                 using (SolidBrush pillFill = new SolidBrush(Color.FromArgb(pillFillA, accent)))
-                using (Pen pillPen = new Pen(Color.FromArgb(pillBorderA, accent), 1.45f))
+                using (Pen pillPen = new Pen(Color.FromArgb(pillBorderA, accent), 1.45f * s))
                 {
                     g.FillPath(pillFill, pillPath);
                     g.DrawPath(pillPen, pillPath);
                 }
 
                 // Left-pointing reticle triangle inside pill (kicks inward on detent pass)
-                float kick = _reticlePulse * 2.6f;
-                float tipX = pillX + pillW - 14f - kick;
+                float kick = _reticlePulse * 2.6f * s;
+                float tipX = pillX + pillW - 14f * s - kick;
                 _triPts[0] = new PointF(tipX, cy);
-                _triPts[1] = new PointF(tipX + 6.2f, cy - 4.0f);
-                _triPts[2] = new PointF(tipX + 6.2f, cy + 4.0f);
+                _triPts[1] = new PointF(tipX + 6.2f * s, cy - 4.0f * s);
+                _triPts[2] = new PointF(tipX + 6.2f * s, cy + 4.0f * s);
                 using (SolidBrush triBrush = new SolidBrush(accent))
                 {
                     g.FillPolygon(triBrush, _triPts);
@@ -853,9 +868,9 @@ namespace ZapretGUI
                 DrawMicroChevronButton(g, NextButtonBounds, false, canNext, _nextBtnHover, _pressedButton == 2, accent);
 
                 // Cached vertical divider between wheel controls & minimal telemetry column
-                using (Pen divPen = new Pen(_dividerBrush, 1.0f))
+                using (Pen divPen = new Pen(_dividerBrush, Math.Max(1f, s)))
                 {
-                    g.DrawLine(divPen, DividerX, 18f, DividerX, Height - 18f);
+                    g.DrawLine(divPen, divX, 18f * s, divX, Height - 18f * s);
                 }
 
                 // '?' click-to-toggle help badge in top-right corner
@@ -868,7 +883,7 @@ namespace ZapretGUI
                 Color hbBorder = helpLit ? accent : UiTheme.SurfaceBorder;
                 Color hbFg = helpLit ? UiTheme.TextPrimary : UiTheme.TextMuted;
                 using (SolidBrush hbf = new SolidBrush(hbFill))
-                using (Pen hbp = new Pen(hbBorder, 1f))
+                using (Pen hbp = new Pen(hbBorder, Math.Max(1f, s)))
                 using (SolidBrush hbt = new SolidBrush(hbFg))
                 {
                     g.FillEllipse(hbf, hb);
@@ -879,7 +894,7 @@ namespace ZapretGUI
                 // Minimalist right info column: label, clean mode number, compact index counter
                 using (SolidBrush whisperBrush = new SolidBrush(UiTheme.TextWhisper))
                 {
-                    g.DrawString(WispStrings.DialHeaderLabel, _microFont, whisperBrush, new RectangleF(206f, 40f, 88f, 16f), _sfNear);
+                    g.DrawString(WispStrings.DialHeaderLabel, _microFont, whisperBrush, new RectangleF(206f * s, 40f * s, 96f * s, 16f * s), _sfNear);
                 }
 
                 if (current != null)
@@ -887,20 +902,20 @@ namespace ZapretGUI
                     string heading = WispStrings.DialModeTitle(current.Index);
                     using (SolidBrush hBrush = new SolidBrush(UiTheme.TextPrimary))
                     {
-                        g.DrawString(heading, _headingFont, hBrush, new RectangleF(205f, 60f, 102f, 26f), _sfHeading);
+                        g.DrawString(heading, _headingFont, hBrush, new RectangleF(205f * s, 60f * s, 106f * s, 28f * s), _sfHeading);
                     }
 
                     string counterText = string.Format("{0:00} / {1:00}", _targetIndex + 1, _profiles.Count);
                     using (SolidBrush dBrush = new SolidBrush(UiTheme.TextMuted))
                     {
-                        g.DrawString(counterText, _monoCountFont, dBrush, new RectangleF(206f, 92f, 100f, 20f), _sfHeading);
+                        g.DrawString(counterText, _monoCountFont, dBrush, new RectangleF(206f * s, 92f * s, 102f * s, 20f * s), _sfHeading);
                     }
                 }
                 else
                 {
                     using (SolidBrush errBrush = new SolidBrush(UiTheme.Danger))
                     {
-                        g.DrawString(WispStrings.DialNoProfiles, _descFont, errBrush, new RectangleF(206f, 64f, 100f, 32f));
+                        g.DrawString(WispStrings.DialNoProfiles, _descFont, errBrush, new RectangleF(206f * s, 64f * s, 102f * s, 32f * s));
                     }
                 }
 
@@ -921,9 +936,11 @@ namespace ZapretGUI
                 ? UiTheme.TextWhisper
                 : GraphicsHelper.LerpColor(UiTheme.TextMuted, UiTheme.TextPrimary, hoverAlpha);
 
-            RectangleF r = new RectangleF(bounds.X + 0.5f, bounds.Y + 0.5f, bounds.Width - 1.5f, bounds.Height - 1.5f);
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
+            RectangleF r = new RectangleF(bounds.X + 0.5f * penW, bounds.Y + 0.5f * penW, bounds.Width - 1.5f * penW, bounds.Height - 1.5f * penW);
             using (SolidBrush fb = new SolidBrush(bg))
-            using (Pen bp = new Pen(border, 1f))
+            using (Pen bp = new Pen(border, penW))
             {
                 g.FillEllipse(fb, r);
                 g.DrawEllipse(bp, r);
@@ -931,20 +948,20 @@ namespace ZapretGUI
 
             float mx = bounds.X + bounds.Width * 0.5f;
             float my = bounds.Y + bounds.Height * 0.5f;
-            using (Pen cp = new Pen(fg, 1.5f))
+            using (Pen cp = new Pen(fg, 1.5f * s))
             {
                 cp.StartCap = LineCap.Round;
                 cp.EndCap = LineCap.Round;
                 cp.LineJoin = LineJoin.Round;
                 if (isUp)
                 {
-                    g.DrawLine(cp, mx - 3.6f, my + 1.6f, mx, my - 2.0f);
-                    g.DrawLine(cp, mx, my - 2.0f, mx + 3.6f, my + 1.6f);
+                    g.DrawLine(cp, mx - 3.6f * s, my + 1.6f * s, mx, my - 2.0f * s);
+                    g.DrawLine(cp, mx, my - 2.0f * s, mx + 3.6f * s, my + 1.6f * s);
                 }
                 else
                 {
-                    g.DrawLine(cp, mx - 3.6f, my - 1.6f, mx, my + 2.0f);
-                    g.DrawLine(cp, mx, my + 2.0f, mx + 3.6f, my - 1.6f);
+                    g.DrawLine(cp, mx - 3.6f * s, my - 1.6f * s, mx, my + 2.0f * s);
+                    g.DrawLine(cp, mx, my + 2.0f * s, mx + 3.6f * s, my - 1.6f * s);
                 }
             }
         }

@@ -11,6 +11,137 @@ using System.Windows.Forms;
 
 namespace ZapretGUI
 {
+    public static class UiScale
+    {
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForSystem();
+
+        private static float _factor = 1.0f;
+        private static bool _initialized;
+
+        public static float Factor
+        {
+            get
+            {
+                if (!_initialized) Initialize();
+                return _factor;
+            }
+        }
+
+        public static void Initialize()
+        {
+            float dpi = 96f;
+            try
+            {
+                uint sysDpi = GetDpiForSystem();
+                if (sysDpi >= 72 && sysDpi <= 480)
+                {
+                    dpi = (float)sysDpi;
+                }
+            }
+            catch
+            {
+                try
+                {
+                    using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                    {
+                        if (g.DpiX >= 72f && g.DpiX <= 480f) dpi = g.DpiX;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            Rectangle bounds = new Rectangle(0, 0, 1920, 1080);
+            Rectangle work = new Rectangle(0, 0, 1920, 1040);
+            try
+            {
+                Screen scr = Screen.PrimaryScreen;
+                if (scr != null)
+                {
+                    bounds = scr.Bounds;
+                    work = scr.WorkingArea;
+                }
+            }
+            catch
+            {
+            }
+
+            _factor = ComputeAdaptiveFactor(dpi, bounds, work);
+            _initialized = true;
+        }
+
+        public static float ComputeAdaptiveFactor(float dpi, Rectangle screenBounds, Rectangle workingArea)
+        {
+            float safeDpi = (dpi >= 72f && dpi <= 480f) ? dpi : 96f;
+            float desired = safeDpi / 96f;
+
+            // Gentle resolution adaptation for high-res monitors running at 100% Windows scaling
+            if (screenBounds.Height >= 2000 && desired < 1.50f)
+            {
+                desired = 1.50f;
+            }
+            else if (screenBounds.Height >= 1400 && desired < 1.15f)
+            {
+                desired = 1.15f;
+            }
+
+            // Guarantee the window always fits comfortably inside the working area (e.g. 1366x768 / 1280x720)
+            float maxH = (workingArea.Height * 0.88f) / 496f;
+            float maxW = (workingArea.Width * 0.90f) / 360f;
+            float s = Math.Min(desired, Math.Min(maxH, maxW));
+
+            if (s < 0.85f) s = 0.85f;
+            if (s > 2.50f) s = 2.50f;
+            return s;
+        }
+
+        public static void SetFactorForTesting(float factor)
+        {
+            if (factor < 0.75f) factor = 0.75f;
+            if (factor > 2.50f) factor = 2.50f;
+            _factor = factor;
+            _initialized = true;
+        }
+
+        public static int Px(int designPx)
+        {
+            return (int)Math.Round(designPx * Factor);
+        }
+
+        public static float F(float designVal)
+        {
+            return designVal * Factor;
+        }
+
+        public static Size Sz(int w, int h)
+        {
+            return new Size(Px(w), Px(h));
+        }
+
+        public static Point Pt(int x, int y)
+        {
+            return new Point(Px(x), Px(y));
+        }
+
+        public static Rectangle Rect(int x, int y, int w, int h)
+        {
+            return new Rectangle(Px(x), Px(y), Px(w), Px(h));
+        }
+
+        public static RectangleF RectF(float x, float y, float w, float h)
+        {
+            float s = Factor;
+            return new RectangleF(x * s, y * s, w * s, h * s);
+        }
+
+        public static Padding Pad(int l, int t, int r, int b)
+        {
+            return new Padding(Px(l), Px(t), Px(r), Px(b));
+        }
+    }
+
     public static class UiFonts
     {
         private static readonly HashSet<string> InstalledFamilies = LoadFamilies();
@@ -47,42 +178,50 @@ namespace ZapretGUI
             return "Segoe UI";
         }
 
+        private static float PtToPx(float ptSize)
+        {
+            return ptSize * (96f / 72f) * UiScale.Factor;
+        }
+
         public static Font CreateDisplay(float size, bool semibold)
         {
+            float px = PtToPx(size);
             if (semibold)
             {
                 string fam = PickFamily("Segoe UI Variable Display Semib", "Segoe UI Semibold", "Segoe UI");
                 FontStyle st = (fam == "Segoe UI") ? FontStyle.Bold : FontStyle.Regular;
-                return new Font(fam, size, st);
+                return new Font(fam, px, st, GraphicsUnit.Pixel);
             }
-            return new Font(PickFamily("Segoe UI Variable Display", "Segoe UI"), size, FontStyle.Regular);
+            return new Font(PickFamily("Segoe UI Variable Display", "Segoe UI"), px, FontStyle.Regular, GraphicsUnit.Pixel);
         }
 
         public static Font CreateText(float size, bool semibold)
         {
+            float px = PtToPx(size);
             if (semibold)
             {
                 string fam = PickFamily("Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI");
                 FontStyle st = (fam == "Segoe UI") ? FontStyle.Bold : FontStyle.Regular;
-                return new Font(fam, size, st);
+                return new Font(fam, px, st, GraphicsUnit.Pixel);
             }
-            return new Font(PickFamily("Segoe UI Variable Text", "Segoe UI"), size, FontStyle.Regular);
+            return new Font(PickFamily("Segoe UI Variable Text", "Segoe UI"), px, FontStyle.Regular, GraphicsUnit.Pixel);
         }
 
         public static Font CreateSmall(float size, bool semibold)
         {
+            float px = PtToPx(size);
             if (semibold)
             {
                 string fam = PickFamily("Segoe UI Variable Small Semibol", "Segoe UI Semibold", "Segoe UI");
                 FontStyle st = (fam == "Segoe UI") ? FontStyle.Bold : FontStyle.Regular;
-                return new Font(fam, size, st);
+                return new Font(fam, px, st, GraphicsUnit.Pixel);
             }
-            return new Font(PickFamily("Segoe UI Variable Small", "Segoe UI"), size, FontStyle.Regular);
+            return new Font(PickFamily("Segoe UI Variable Small", "Segoe UI"), px, FontStyle.Regular, GraphicsUnit.Pixel);
         }
 
         public static Font CreateMono(float size)
         {
-            return new Font(PickFamily("Cascadia Mono", "Consolas", "Courier New"), size, FontStyle.Regular);
+            return new Font(PickFamily("Cascadia Mono", "Consolas", "Courier New"), PtToPx(size), FontStyle.Regular, GraphicsUnit.Pixel);
         }
     }
 
@@ -791,25 +930,28 @@ namespace ZapretGUI
             Color fill = FillColor;
             Color border = BorderColor;
 
+            float s = UiScale.Factor;
+            float cr = _cornerRadius * s;
             if (UiTheme.IsLight && _useThemeColors)
             {
                 // Soft subtle ambient elevation shadow on Porcelain canvas
-                RectangleF shRect = new RectangleF(1.5f, 2.5f, Width - 3.0f, Height - 3.0f);
-                using (GraphicsPath shPath = GraphicsHelper.CreateRoundedRect(shRect, _cornerRadius))
-                using (Pen shPen = new Pen(Color.FromArgb(16, 20, 28, 45), 2.5f))
+                RectangleF shRect = new RectangleF(1.5f * s, 2.5f * s, Width - 3.0f * s, Height - 3.0f * s);
+                using (GraphicsPath shPath = GraphicsHelper.CreateRoundedRect(shRect, cr))
+                using (Pen shPen = new Pen(Color.FromArgb(16, 20, 28, 45), 2.5f * s))
                 {
                     g.DrawPath(shPen, shPath);
                 }
             }
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 2.0f);
-            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, _cornerRadius))
+            float penW = Math.Max(1f, s);
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 2.0f * penW);
+            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, cr))
             {
                 using (SolidBrush fillBrush = new SolidBrush(fill))
                 {
                     g.FillPath(fillBrush, path);
                 }
-                using (Pen borderPen = new Pen(border, 1f))
+                using (Pen borderPen = new Pen(border, penW))
                 {
                     g.DrawPath(borderPen, path);
                 }
@@ -827,8 +969,9 @@ namespace ZapretGUI
 
     public class WispToggleButton : Control
     {
-        private const int ControlPixels = 168;
-        private const float CircleDiameter = 116f;
+        private readonly float _scale;
+        private readonly int _ctrlPx;
+        private readonly float _circleDiam;
 
         private sealed class ToggleThemePack : IDisposable
         {
@@ -933,6 +1076,9 @@ namespace ZapretGUI
 
         public WispToggleButton()
         {
+            _scale = UiScale.Factor;
+            _ctrlPx = UiScale.Px(168);
+            _circleDiam = 116f * _scale;
             _state = PillVisualState.Offline;
             _orbitAngleDeg = 235f;
             _angularSpeedDeg = 88f;
@@ -945,10 +1091,12 @@ namespace ZapretGUI
             _blinkCountdown = 3.2f;
             _blinkProgress = 0f;
 
-            float halfCtrl = ControlPixels * 0.5f;
+            float halfCtrl = _ctrlPx * 0.5f;
+            float outerR = 76f * _scale;
+            float innerR = 44f * _scale;
             _ringAnnulusPath = new GraphicsPath();
-            _ringAnnulusPath.AddEllipse(halfCtrl - 76f, halfCtrl - 76f, 152f, 152f);
-            _ringAnnulusPath.AddEllipse(halfCtrl - 44f, halfCtrl - 44f, 88f, 88f);
+            _ringAnnulusPath.AddEllipse(halfCtrl - outerR, halfCtrl - outerR, outerR * 2f, outerR * 2f);
+            _ringAnnulusPath.AddEllipse(halfCtrl - innerR, halfCtrl - innerR, innerR * 2f, innerR * 2f);
 
             EnsureOrbThemeCaches();
 
@@ -961,7 +1109,12 @@ namespace ZapretGUI
                 ControlStyles.Selectable,
                 true);
             DoubleBuffered = true;
-            Size = new Size(ControlPixels, ControlPixels);
+            Size = new Size(_ctrlPx, _ctrlPx);
+            using (GraphicsPath regionPath = new GraphicsPath())
+            {
+                regionPath.AddEllipse(0, 0, _ctrlPx, _ctrlPx);
+                Region = new Region(regionPath);
+            }
             Cursor = Cursors.Hand;
         }
 
@@ -1131,31 +1284,31 @@ namespace ZapretGUI
             {
                 pack = new ToggleThemePack();
                 pack.Revision = _cachedThemeRevision;
-                int hi = ControlPixels * 2;
-                float ringR = CircleDiameter;
-                pack.RingOffline = DownsampleRing(ConicCometBuilder.CreateRingBitmap(hi, ringR, 2.7f, 11.5f, 0.28f, 0), ControlPixels);
-                pack.RingConnecting = DownsampleRing(ConicCometBuilder.CreateRingBitmap(hi, ringR, 2.9f, 12.0f, 0.30f, 1), ControlPixels);
-                pack.RingOnline = DownsampleRing(ConicCometBuilder.CreateRingBitmap(hi, ringR, 2.8f, 12.0f, 0.30f, 2), ControlPixels);
+                int hi = _ctrlPx * 2;
+                float ringR = _circleDiam;
+                pack.RingOffline = DownsampleRing(ConicCometBuilder.CreateRingBitmap(hi, ringR, 2.7f * _scale, 11.5f * _scale, 0.28f, 0), _ctrlPx);
+                pack.RingConnecting = DownsampleRing(ConicCometBuilder.CreateRingBitmap(hi, ringR, 2.9f * _scale, 12.0f * _scale, 0.30f, 1), _ctrlPx);
+                pack.RingOnline = DownsampleRing(ConicCometBuilder.CreateRingBitmap(hi, ringR, 2.8f * _scale, 12.0f * _scale, 0.30f, 2), _ctrlPx);
                 pack.RingBrushOffline = new TextureBrush(pack.RingOffline, WrapMode.Clamp);
                 pack.RingBrushConnecting = new TextureBrush(pack.RingConnecting, WrapMode.Clamp);
                 pack.RingBrushOnline = new TextureBrush(pack.RingOnline, WrapMode.Clamp);
 
-                pack.OrbIdleBmp = RenderOrbBitmap(false);
-                pack.OrbHoverBmp = RenderOrbBitmap(true);
+                pack.OrbIdleBmp = RenderOrbBitmap(_ctrlPx, _circleDiam, _scale, false);
+                pack.OrbHoverBmp = RenderOrbBitmap(_ctrlPx, _circleDiam, _scale, true);
 
                 if (!UiTheme.IsLight)
                 {
-                    pack.HaloOfflineBmp = RenderHaloBitmap(UiTheme.OfflineRose, 16);
-                    pack.HaloOnlineBmp = RenderHaloBitmap(UiTheme.OnlineMint, 32);
-                    pack.HaloConnBmp = RenderHaloBitmap(UiTheme.OnlineMint, 24);
+                    pack.HaloOfflineBmp = RenderHaloBitmap(_ctrlPx, _circleDiam, _scale, UiTheme.OfflineRose, 16);
+                    pack.HaloOnlineBmp = RenderHaloBitmap(_ctrlPx, _circleDiam, _scale, UiTheme.OnlineMint, 32);
+                    pack.HaloConnBmp = RenderHaloBitmap(_ctrlPx, _circleDiam, _scale, UiTheme.OnlineMint, 24);
 
-                    pack.BakedBgOrbOffline = BakeSteadyBgOrb(pack.HaloOfflineBmp, pack.OrbIdleBmp);
-                    pack.BakedBgOrbOnline = BakeSteadyBgOrb(pack.HaloOnlineBmp, pack.OrbIdleBmp);
-                    pack.BakedBgOrbConn = BakeSteadyBgOrb(pack.HaloConnBmp, pack.OrbIdleBmp);
+                    pack.BakedBgOrbOffline = BakeSteadyBgOrb(_ctrlPx, pack.HaloOfflineBmp, pack.OrbIdleBmp);
+                    pack.BakedBgOrbOnline = BakeSteadyBgOrb(_ctrlPx, pack.HaloOnlineBmp, pack.OrbIdleBmp);
+                    pack.BakedBgOrbConn = BakeSteadyBgOrb(_ctrlPx, pack.HaloConnBmp, pack.OrbIdleBmp);
                 }
                 else
                 {
-                    pack.BakedBgOrbOffline = BakeSteadyBgOrb(null, pack.OrbIdleBmp);
+                    pack.BakedBgOrbOffline = BakeSteadyBgOrb(_ctrlPx, null, pack.OrbIdleBmp);
                     pack.BakedBgOrbOnline = pack.BakedBgOrbOffline;
                     pack.BakedBgOrbConn = pack.BakedBgOrbOffline;
                 }
@@ -1202,9 +1355,9 @@ namespace ZapretGUI
             _themeCacheBuilt = false;
         }
 
-        private static Bitmap BakeSteadyBgOrb(Bitmap haloBmp, Bitmap orbBmp)
+        private static Bitmap BakeSteadyBgOrb(int ctrlPx, Bitmap haloBmp, Bitmap orbBmp)
         {
-            Bitmap bmp = new Bitmap(ControlPixels, ControlPixels, PixelFormat.Format32bppPArgb);
+            Bitmap bmp = new Bitmap(ctrlPx, ctrlPx, PixelFormat.Format32bppPArgb);
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.Clear(UiTheme.Background);
@@ -1214,22 +1367,22 @@ namespace ZapretGUI
             return bmp;
         }
 
-        private static Bitmap RenderOrbBitmap(bool hovered)
+        private static Bitmap RenderOrbBitmap(int ctrlPx, float circleDiam, float s, bool hovered)
         {
-            Bitmap bmp = new Bitmap(ControlPixels, ControlPixels, PixelFormat.Format32bppPArgb);
+            Bitmap bmp = new Bitmap(ctrlPx, ctrlPx, PixelFormat.Format32bppPArgb);
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.Clear(Color.Transparent);
 
-                float cx = ControlPixels * 0.5f;
-                float cy = ControlPixels * 0.5f;
-                RectangleF circleRect = new RectangleF(cx - CircleDiameter * 0.5f, cy - CircleDiameter * 0.5f, CircleDiameter, CircleDiameter);
+                float cx = ctrlPx * 0.5f;
+                float cy = ctrlPx * 0.5f;
+                RectangleF circleRect = new RectangleF(cx - circleDiam * 0.5f, cy - circleDiam * 0.5f, circleDiam, circleDiam);
 
                 if (UiTheme.IsLight)
                 {
-                    RectangleF shRect = new RectangleF(circleRect.X - 10f, circleRect.Y - 4f, circleRect.Width + 20f, circleRect.Height + 22f);
+                    RectangleF shRect = new RectangleF(circleRect.X - 10f * s, circleRect.Y - 4f * s, circleRect.Width + 20f * s, circleRect.Height + 22f * s);
                     using (GraphicsPath shPath = new GraphicsPath())
                     {
                         shPath.AddEllipse(shRect);
@@ -1253,7 +1406,7 @@ namespace ZapretGUI
                         orbBrush.SurroundColors = new Color[] { orbEdge };
                         g.FillPath(orbBrush, orbPath);
                     }
-                    using (Pen baseTrack = new Pen(UiTheme.OrbBaseTrack, 1.2f))
+                    using (Pen baseTrack = new Pen(UiTheme.OrbBaseTrack, 1.2f * s))
                     {
                         g.DrawEllipse(baseTrack, circleRect);
                     }
@@ -1262,19 +1415,19 @@ namespace ZapretGUI
             return bmp;
         }
 
-        private static Bitmap RenderHaloBitmap(Color accent, int centerAlpha)
+        private static Bitmap RenderHaloBitmap(int ctrlPx, float circleDiam, float s, Color accent, int centerAlpha)
         {
-            Bitmap bmp = new Bitmap(ControlPixels, ControlPixels, PixelFormat.Format32bppPArgb);
+            Bitmap bmp = new Bitmap(ctrlPx, ctrlPx, PixelFormat.Format32bppPArgb);
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.Clear(Color.Transparent);
 
-                float cx = ControlPixels * 0.5f;
-                float cy = ControlPixels * 0.5f;
-                float haloExpand = 22f;
-                float d = CircleDiameter + haloExpand * 2f;
+                float cx = ctrlPx * 0.5f;
+                float cy = ctrlPx * 0.5f;
+                float haloExpand = 22f * s;
+                float d = circleDiam + haloExpand * 2f;
                 RectangleF haloRect = new RectangleF(cx - d * 0.5f, cy - d * 0.5f, d, d);
                 using (GraphicsPath haloPath = new GraphicsPath())
                 {
@@ -1300,7 +1453,7 @@ namespace ZapretGUI
                 return;
             }
 
-            float drawSize = ControlPixels * scale;
+            float drawSize = _ctrlPx * scale;
             float offset = (Width - drawSize) * 0.5f;
             Rectangle dest = new Rectangle(
                 (int)Math.Round(offset),
@@ -1453,11 +1606,11 @@ namespace ZapretGUI
                 _onlineBlend * (1f - _connectingBlend));
             Color eyeCol = Color.FromArgb(18, 18, 22);
 
-            float ghostSize = 52f * scale;
+            float ghostSize = 52f * _scale * scale;
             WispGhostVector.DrawAnimatedGhost(
                 g,
-                cx + driftX + _headLeanX,
-                cy + floatY + _headLeanY,
+                cx + (driftX + _headLeanX) * _scale,
+                cy + (floatY + _headLeanY) * _scale,
                 ghostSize,
                 ghostBody,
                 eyeCol,
@@ -1826,7 +1979,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             BackColor = Color.Transparent;
-            Size = new Size(30, 30);
+            Size = UiScale.Sz(30, 30);
             Cursor = Cursors.Hand;
         }
 
@@ -1877,6 +2030,7 @@ namespace ZapretGUI
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             float blend = _isPressed ? 1.0f : _hoverAlpha;
+            float s = UiScale.Factor;
             if (blend > 0.02f)
             {
                 Color bgBase;
@@ -1891,9 +2045,10 @@ namespace ZapretGUI
                     bgBase = _isPressed ? UiTheme.ThumbBg : UiTheme.SurfaceElevated;
                 }
                 int a = (int)Math.Round(blend * 255f);
+                float p = 2f * s;
                 using (SolidBrush brush = new SolidBrush(Color.FromArgb(a, bgBase)))
                 {
-                    g.FillEllipse(brush, 2, 2, Width - 5, Height - 5);
+                    g.FillEllipse(brush, p, p, Width - p * 2f - 1f, Height - p * 2f - 1f);
                 }
             }
 
@@ -1904,24 +2059,25 @@ namespace ZapretGUI
 
             float cx = Width * 0.5f;
             float cy = Height * 0.5f;
-            using (Pen pen = new Pen(fg, 1.5f))
+            using (Pen pen = new Pen(fg, 1.5f * s))
             {
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;
                 if (_glyph == WindowGlyphKind.Minimize)
                 {
-                    g.DrawLine(pen, cx - 5f, cy, cx + 5f, cy);
+                    g.DrawLine(pen, cx - 5f * s, cy, cx + 5f * s, cy);
                 }
                 else if (_glyph == WindowGlyphKind.Close)
                 {
-                    g.DrawLine(pen, cx - 4.2f, cy - 4.2f, cx + 4.2f, cy + 4.2f);
-                    g.DrawLine(pen, cx + 4.2f, cy - 4.2f, cx - 4.2f, cy + 4.2f);
+                    float d = 4.2f * s;
+                    g.DrawLine(pen, cx - d, cy - d, cx + d, cy + d);
+                    g.DrawLine(pen, cx + d, cy - d, cx - d, cy + d);
                 }
                 else if (_glyph == WindowGlyphKind.Back)
                 {
-                    g.DrawLine(pen, cx - 4.5f, cy, cx + 4.5f, cy);
-                    g.DrawLine(pen, cx - 4.5f, cy, cx - 0.5f, cy - 4.0f);
-                    g.DrawLine(pen, cx - 4.5f, cy, cx - 0.5f, cy + 4.0f);
+                    g.DrawLine(pen, cx - 4.5f * s, cy, cx + 4.5f * s, cy);
+                    g.DrawLine(pen, cx - 4.5f * s, cy, cx - 0.5f * s, cy - 4.0f * s);
+                    g.DrawLine(pen, cx - 4.5f * s, cy, cx - 0.5f * s, cy + 4.0f * s);
                 }
                 else
                 {
@@ -1929,8 +2085,8 @@ namespace ZapretGUI
                     GraphicsState st = g.Save();
                     g.TranslateTransform(cx, cy);
                     g.RotateTransform(_gearAngle);
-                    float rIn = 4.5f;
-                    float rOut = 6.7f;
+                    float rIn = 4.5f * s;
+                    float rOut = 6.7f * s;
                     for (int i = 0; i < 8; i++)
                     {
                         double rad = i * Math.PI / 4.0;
@@ -1940,8 +2096,10 @@ namespace ZapretGUI
                         float y2 = (float)Math.Sin(rad) * rOut;
                         g.DrawLine(pen, x1, y1, x2, y2);
                     }
-                    g.DrawEllipse(pen, -4.4f, -4.4f, 8.8f, 8.8f);
-                    g.DrawEllipse(pen, -1.7f, -1.7f, 3.4f, 3.4f);
+                    float rBody = 4.4f * s;
+                    float rHub = 1.7f * s;
+                    g.DrawEllipse(pen, -rBody, -rBody, rBody * 2f, rBody * 2f);
+                    g.DrawEllipse(pen, -rHub, -rHub, rHub * 2f, rHub * 2f);
                     g.Restore(st);
                 }
             }
@@ -1970,7 +2128,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             BackColor = Color.Transparent;
-            Size = new Size(166, 30);
+            Size = UiScale.Sz(166, 30);
             Cursor = Cursors.Hand;
         }
 
@@ -2044,22 +2202,24 @@ namespace ZapretGUI
             Color accent = UiTheme.StateAccent;
             Color thumbBorder = GraphicsHelper.LerpColor(baseThumbBorder, accent, UiTheme.IsLight ? 0.38f : 0.44f);
 
-            RectangleF trackRect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath trackPath = GraphicsHelper.CreateRoundedRect(trackRect, 9f))
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
+            RectangleF trackRect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath trackPath = GraphicsHelper.CreateRoundedRect(trackRect, 9f * s))
             using (SolidBrush tb = new SolidBrush(trackBg))
-            using (Pen tp = new Pen(trackBorder, 1f))
+            using (Pen tp = new Pen(trackBorder, penW))
             {
                 g.FillPath(tb, trackPath);
                 g.DrawPath(tp, trackPath);
             }
 
-            float pad = 3f;
+            float pad = 3f * s;
             float segW = (Width - pad * 2f) * 0.5f;
             float thumbX = pad + _thumbPos * segW;
             RectangleF thumbRect = new RectangleF(thumbX, pad, segW - 1f, Height - pad * 2f - 1f);
-            using (GraphicsPath thumbPath = GraphicsHelper.CreateRoundedRect(thumbRect, 7f))
+            using (GraphicsPath thumbPath = GraphicsHelper.CreateRoundedRect(thumbRect, 7f * s))
             using (SolidBrush thBrush = new SolidBrush(thumbBg))
-            using (Pen thPen = new Pen(thumbBorder, 1f))
+            using (Pen thPen = new Pen(thumbBorder, penW))
             {
                 g.FillPath(thBrush, thumbPath);
                 g.DrawPath(thPen, thumbPath);
@@ -2076,6 +2236,7 @@ namespace ZapretGUI
             {
                 sf.Alignment = StringAlignment.Center;
                 sf.LineAlignment = StringAlignment.Center;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
                 g.DrawString(_leftLabel, _font, b1, leftRect, sf);
                 g.DrawString(_rightLabel, _font, b2, rightRect, sf);
             }
@@ -2114,7 +2275,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
-            Size = new Size(284, 32);
+            Size = UiScale.Sz(284, 32);
         }
 
         public void SetLabels(string dark, string light, string abyss, string ember)
@@ -2183,7 +2344,7 @@ namespace ZapretGUI
 
         private int HitSegment(int x)
         {
-            float pad = 3f;
+            float pad = 3f * UiScale.Factor;
             float segW = (Width - pad * 2f) / 4f;
             if (segW <= 1f) return 0;
             int idx = (int)Math.Floor((x - pad) / segW);
@@ -2199,28 +2360,30 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Surface);
 
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
             Color trackBg = UiTheme.TrackBg;
             Color trackBorder = UiTheme.SurfaceBorder;
             Color thumbBg = UiTheme.ThumbBg;
             Color accent = UiTheme.StateAccent;
             Color thumbBorder = GraphicsHelper.LerpColor(UiTheme.SurfaceBorderStrong, accent, UiTheme.IsLight ? 0.35f : 0.42f);
 
-            RectangleF trackRect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath trackPath = GraphicsHelper.CreateRoundedRect(trackRect, 9f))
+            RectangleF trackRect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath trackPath = GraphicsHelper.CreateRoundedRect(trackRect, 9f * s))
             using (SolidBrush tb = new SolidBrush(trackBg))
-            using (Pen tp = new Pen(trackBorder, 1f))
+            using (Pen tp = new Pen(trackBorder, penW))
             {
                 g.FillPath(tb, trackPath);
                 g.DrawPath(tp, trackPath);
             }
 
-            float pad = 3f;
+            float pad = 3f * s;
             float segW = (Width - pad * 2f) / 4f;
             float thumbX = pad + _thumbPos * segW;
             RectangleF thumbRect = new RectangleF(thumbX, pad, segW - 1f, Height - pad * 2f - 1f);
-            using (GraphicsPath thumbPath = GraphicsHelper.CreateRoundedRect(thumbRect, 6.5f))
+            using (GraphicsPath thumbPath = GraphicsHelper.CreateRoundedRect(thumbRect, 6.5f * s))
             using (SolidBrush thb = new SolidBrush(thumbBg))
-            using (Pen thp = new Pen(thumbBorder, 1f))
+            using (Pen thp = new Pen(thumbBorder, penW))
             {
                 g.FillPath(thb, thumbPath);
                 g.DrawPath(thp, thumbPath);
@@ -2271,12 +2434,13 @@ namespace ZapretGUI
         private const int MysteryCount = 7;
         private const int TotalTileCount = 9 + MysteryCount;
         private const int Cols = 4;
-        private const float GapX = 6f;
-        private const float GapY = 6f;
-        private const float TileHeight = 60f;
-        private const float TopPad = 2f;
-        private const float BottomPad = 2f;
-        private const float ScrollbarReserve = 7f;
+        private float GapX { get { return 6f * _scale; } }
+        private float GapY { get { return 6f * _scale; } }
+        private float TileHeight { get { return (float)UiScale.Px(60); } }
+        private float TopPad { get { return 2f * _scale; } }
+        private float BottomPad { get { return 2f * _scale; } }
+        private float ScrollbarReserve { get { return 7f * _scale; } }
+        private readonly float _scale;
 
         private WispProgressState _progress;
         private int _hoverIndex = -1;
@@ -2335,6 +2499,7 @@ namespace ZapretGUI
 
         public WispWardrobeStrip()
         {
+            _scale = UiScale.Factor;
             _labelFont = UiFonts.CreateSmall(6.8f, true);
             _lockFont = UiFonts.CreateSmall(6.4f, true);
             _mysteryQFont = UiFonts.CreateDisplay(12.5f, true);
@@ -2350,7 +2515,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
-            Size = new Size(284, 130);
+            Size = UiScale.Sz(284, 130);
         }
 
         public void BindProgress(WispProgressState progress)
@@ -2585,10 +2750,11 @@ namespace ZapretGUI
                     int mysteryIdx = i - Slots.Length;
                     if (mysteryIdx >= 4)
                     {
+                        float s = _scale;
                         RectangleF tileRect = new RectangleF(drawX + 0.5f, drawY + 0.5f, tileWInt - 1f, tileHInt - 1f);
-                        RectangleF iconRect = new RectangleF(drawX + 6f, drawY + 5f, tileWInt - 12f, 34f);
-                        RectangleF nameRect = new RectangleF(drawX + 2f, drawY + TileHeight - 18f, tileWInt - 4f, 14f);
-                        DrawMysteryTile(g, mysteryIdx, tileRect, iconRect, nameRect, hovered, _holoPhase, _mysteryQFont, _labelFont, _centerSf);
+                        RectangleF iconRect = new RectangleF(drawX + 6f * s, drawY + 5f * s, tileWInt - 12f * s, 34f * s);
+                        RectangleF nameRect = new RectangleF(drawX + 2f * s, drawY + TileHeight - 18f * s, tileWInt - 4f * s, 14f * s);
+                        DrawMysteryTile(g, mysteryIdx, tileRect, iconRect, nameRect, hovered, _holoPhase, _mysteryQFont, _labelFont, _centerSf, s);
                         continue;
                     }
 
@@ -2603,24 +2769,25 @@ namespace ZapretGUI
                 GhostCosmeticId id = Slots[i];
                 if (WispCosmeticsRenderer.IsExclusive(id))
                 {
+                    float s = _scale;
                     bool selected = holoUnlocked && (id == equipped);
                     RectangleF tileRect = new RectangleF(drawX + 0.5f, drawY + 0.5f, tileWInt - 1f, tileHInt - 1f);
-                    DrawHoloTileFrame(g, tileRect, selected, hovered, holoUnlocked, _holoPhase);
+                    DrawHoloTileFrame(g, tileRect, selected, hovered, holoUnlocked, _holoPhase, s);
 
                     if (_holoIconCache != null)
                     {
-                        BlitCachedTile(g, _holoIconCache, drawX + 6, drawY + 5);
+                        BlitCachedTile(g, _holoIconCache, drawX + UiScale.Px(6), drawY + UiScale.Px(5));
                     }
 
                     if (!holoUnlocked)
                     {
-                        DrawTinyPadlock(g, drawX + tileWInt - 13f, drawY + 4.5f);
+                        DrawTinyPadlock(g, drawX + tileWInt - 13f * s, drawY + 4.5f * s, s);
                     }
 
                     Color txtCol = selected
                         ? UiTheme.TextPrimary
                         : (holoUnlocked ? UiTheme.TextSecondary : UiTheme.TextMuted);
-                    RectangleF nameRect = new RectangleF(drawX + 2f, drawY + TileHeight - 18f, tileWInt - 4f, 14f);
+                    RectangleF nameRect = new RectangleF(drawX + 2f * s, drawY + TileHeight - 18f * s, tileWInt - 4f * s, 14f * s);
                     using (SolidBrush tb = new SolidBrush(txtCol))
                     {
                         g.DrawString(WispStrings.CosmeticName(id), _labelFont, tb, nameRect, _centerSf);
@@ -2637,20 +2804,22 @@ namespace ZapretGUI
 
             if (MaxScrollY > 0.5f)
             {
+                float s = _scale;
                 int rows = (TotalTileCount + Cols - 1) / Cols;
                 float totalContentH = TopPad + rows * TileHeight + Math.Max(0, rows - 1) * GapY + BottomPad;
-                float trackX = Width - 3.5f;
-                float trackY = 4f;
-                float trackH = Height - 8f;
-                using (GraphicsPath trPath = GraphicsHelper.CreateRoundedRect(new RectangleF(trackX, trackY, 3f, trackH), 1.5f))
+                float trackW = Math.Max(2f, 3f * s);
+                float trackX = Width - trackW - 0.5f;
+                float trackY = 4f * s;
+                float trackH = Height - 8f * s;
+                using (GraphicsPath trPath = GraphicsHelper.CreateRoundedRect(new RectangleF(trackX, trackY, trackW, trackH), trackW * 0.5f))
                 using (SolidBrush trBrush = new SolidBrush(Color.FromArgb(65, UiTheme.SurfaceBorderStrong)))
                 {
                     g.FillPath(trBrush, trPath);
                 }
 
-                float thumbH = Math.Max(22f, trackH * (Height / totalContentH));
+                float thumbH = Math.Max(22f * s, trackH * (Height / totalContentH));
                 float thumbY = trackY + (_scrollY / MaxScrollY) * (trackH - thumbH);
-                using (GraphicsPath thPath = GraphicsHelper.CreateRoundedRect(new RectangleF(trackX, thumbY, 3f, thumbH), 1.5f))
+                using (GraphicsPath thPath = GraphicsHelper.CreateRoundedRect(new RectangleF(trackX, thumbY, trackW, thumbH), trackW * 0.5f))
                 using (SolidBrush thBrush = new SolidBrush(Color.FromArgb(185, accent)))
                 {
                     g.FillPath(thBrush, thPath);
@@ -2734,13 +2903,14 @@ namespace ZapretGUI
                 _tileNormalCache[i] = BuildStaticTileBitmap(i, false, tileWInt, tileHInt, accent, equipped, unlockedMask);
             }
 
-            int iconW = Math.Max(1, tileWInt - 12);
-            _holoIconCache = new Bitmap(iconW, 34, PixelFormat.Format32bppPArgb);
+            int iconW = Math.Max(1, tileWInt - UiScale.Px(12));
+            int iconH = Math.Max(1, UiScale.Px(34));
+            _holoIconCache = new Bitmap(iconW, iconH, PixelFormat.Format32bppPArgb);
             using (Graphics ig = Graphics.FromImage(_holoIconCache))
             {
                 ig.Clear(Color.Transparent);
                 ig.SmoothingMode = SmoothingMode.AntiAlias;
-                WispCosmeticsRenderer.DrawPreviewIcon(ig, GhostCosmeticId.GitHub, new RectangleF(0f, 0f, iconW, 34f), accent, holoUnlocked);
+                WispCosmeticsRenderer.DrawPreviewIcon(ig, GhostCosmeticId.GitHub, new RectangleF(0f, 0f, iconW, iconH), accent, holoUnlocked);
             }
         }
 
@@ -2787,14 +2957,15 @@ namespace ZapretGUI
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
+                float s = _scale;
                 RectangleF tileRect = new RectangleF(0.5f, 0.5f, tileWInt - 1f, tileHInt - 1f);
-                RectangleF iconRect = new RectangleF(6f, 5f, tileWInt - 12f, 34f);
-                RectangleF nameRect = new RectangleF(2f, tileHInt - 18f, tileWInt - 4f, 14f);
+                RectangleF iconRect = new RectangleF(6f * s, 5f * s, tileWInt - 12f * s, 34f * s);
+                RectangleF nameRect = new RectangleF(2f * s, tileHInt - 18f * s, tileWInt - 4f * s, 14f * s);
 
                 if (index >= Slots.Length)
                 {
                     int mysteryIdx = index - Slots.Length;
-                    DrawMysteryTile(g, mysteryIdx, tileRect, iconRect, nameRect, hovered, 0f, _mysteryQFont, _labelFont, _centerSf);
+                    DrawMysteryTile(g, mysteryIdx, tileRect, iconRect, nameRect, hovered, 0f, _mysteryQFont, _labelFont, _centerSf, s);
                     return bmp;
                 }
 
@@ -2809,9 +2980,9 @@ namespace ZapretGUI
                     ? accent
                     : (hovered ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder);
 
-                using (GraphicsPath tp = GraphicsHelper.CreateRoundedRect(tileRect, 8.5f))
+                using (GraphicsPath tp = GraphicsHelper.CreateRoundedRect(tileRect, 8.5f * s))
                 using (SolidBrush bgb = new SolidBrush(bg))
-                using (Pen bp = new Pen(border, selected ? 1.4f : 1.0f))
+                using (Pen bp = new Pen(border, (selected ? 1.4f : 1.0f) * s))
                 {
                     g.FillPath(bgb, tp);
                     g.DrawPath(bp, tp);
@@ -2821,7 +2992,7 @@ namespace ZapretGUI
 
                 if (!unlocked)
                 {
-                    DrawTinyPadlock(g, tileWInt - 13f, 4.5f);
+                    DrawTinyPadlock(g, tileWInt - 13f * s, 4.5f * s, s);
                 }
 
                 Color txtCol = selected
@@ -2868,15 +3039,16 @@ namespace ZapretGUI
             float phase,
             Font qFont,
             Font labelFont,
-            StringFormat sf)
+            StringFormat sf,
+            float s)
         {
             Color topBg = hovered ? Color.FromArgb(18, 19, 28) : Color.FromArgb(10, 10, 16);
             Color botBg = hovered ? Color.FromArgb(24, 26, 38) : Color.FromArgb(15, 16, 24);
             Color border = hovered ? Color.FromArgb(68, 72, 102) : Color.FromArgb(34, 36, 52);
 
-            using (GraphicsPath tp = GraphicsHelper.CreateRoundedRect(tileRect, 8.5f))
+            using (GraphicsPath tp = GraphicsHelper.CreateRoundedRect(tileRect, 8.5f * s))
             using (LinearGradientBrush bg = new LinearGradientBrush(tileRect, topBg, botBg, LinearGradientMode.Vertical))
-            using (Pen bp = new Pen(border, 1.0f))
+            using (Pen bp = new Pen(border, Math.Max(1f, s)))
             {
                 g.FillPath(bg, tp);
                 g.DrawPath(bp, tp);
@@ -2889,8 +3061,9 @@ namespace ZapretGUI
                 using (SolidBrush qc = new SolidBrush(Color.FromArgb(95, 56, 189, 248)))
                 using (SolidBrush qm = new SolidBrush(Color.FromArgb(95, 244, 63, 94)))
                 {
-                    RectangleF leftR = new RectangleF(iconRect.X - 1.3f, iconRect.Y, iconRect.Width, iconRect.Height);
-                    RectangleF rightR = new RectangleF(iconRect.X + 1.3f, iconRect.Y, iconRect.Width, iconRect.Height);
+                    float j = 1.3f * s;
+                    RectangleF leftR = new RectangleF(iconRect.X - j, iconRect.Y, iconRect.Width, iconRect.Height);
+                    RectangleF rightR = new RectangleF(iconRect.X + j, iconRect.Y, iconRect.Width, iconRect.Height);
                     g.DrawString("?", qFont, qc, leftR, sf);
                     g.DrawString("?", qFont, qm, rightR, sf);
                 }
@@ -2906,19 +3079,19 @@ namespace ZapretGUI
             }
         }
 
-        private static void DrawTinyPadlock(Graphics g, float x, float y)
+        private static void DrawTinyPadlock(Graphics g, float x, float y, float s)
         {
-            using (Pen shackle = new Pen(UiTheme.TextMuted, 1.1f))
+            using (Pen shackle = new Pen(UiTheme.TextMuted, 1.1f * s))
             using (SolidBrush body = new SolidBrush(UiTheme.TextMuted))
             {
                 shackle.StartCap = LineCap.Round;
                 shackle.EndCap = LineCap.Round;
-                g.DrawArc(shackle, x + 1.6f, y, 4.8f, 4.6f, 180f, 180f);
-                g.FillRectangle(body, x + 0.6f, y + 3.6f, 6.8f, 5.2f);
+                g.DrawArc(shackle, x + 1.6f * s, y, 4.8f * s, 4.6f * s, 180f, 180f);
+                g.FillRectangle(body, x + 0.6f * s, y + 3.6f * s, 6.8f * s, 5.2f * s);
             }
         }
 
-        private static void DrawHoloTileFrame(Graphics g, RectangleF rect, bool selected, bool hovered, bool unlocked, float phase)
+        private static void DrawHoloTileFrame(Graphics g, RectangleF rect, bool selected, bool hovered, bool unlocked, float phase, float s)
         {
             float s1 = 0.5f + 0.5f * (float)Math.Sin(phase);
             float s2 = 0.5f + 0.5f * (float)Math.Cos(phase * 0.85f);
@@ -2933,7 +3106,7 @@ namespace ZapretGUI
                 ? GraphicsHelper.LerpColor(Color.FromArgb(222, 236, 254), Color.FromArgb(242, 232, 254), s1)
                 : GraphicsHelper.LerpColor(Color.FromArgb(19, 26, 46), Color.FromArgb(30, 22, 48), s1);
 
-            using (GraphicsPath tp = GraphicsHelper.CreateRoundedRect(rect, 8.5f))
+            using (GraphicsPath tp = GraphicsHelper.CreateRoundedRect(rect, 8.5f * s))
             {
                 using (LinearGradientBrush baseGrad = new LinearGradientBrush(rect, cA, cC, 35f + s1 * 25f))
                 {
@@ -2948,7 +3121,7 @@ namespace ZapretGUI
                 GraphicsState clip = g.Save();
                 g.SetClip(tp);
                 float sweepShift = (float)Math.Sin(phase) * (rect.Width * 0.55f);
-                RectangleF sweepRect = new RectangleF(rect.X + sweepShift - 18f, rect.Y - 12f, rect.Width + 36f, rect.Height + 24f);
+                RectangleF sweepRect = new RectangleF(rect.X + sweepShift - 18f * s, rect.Y - 12f * s, rect.Width + 36f * s, rect.Height + 24f * s);
                 int foilAlpha = unlocked ? (hovered || selected ? 58 : 40) : 22;
                 using (LinearGradientBrush foil = new LinearGradientBrush(
                     sweepRect,
@@ -2982,7 +3155,7 @@ namespace ZapretGUI
                     Color.FromArgb(borderAlpha, b0),
                     Color.FromArgb(borderAlpha, b1),
                     25f + s2 * 40f))
-                using (Pen bp = new Pen(bGrad, selected ? 1.55f : 1.15f))
+                using (Pen bp = new Pen(bGrad, (selected ? 1.55f : 1.15f) * s))
                 {
                     g.DrawPath(bp, tp);
                 }
@@ -3076,7 +3249,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(156, 156);
+            Size = UiScale.Sz(156, 156);
             Cursor = Cursors.Cross;
             BuildWheelBitmap();
         }
@@ -3091,12 +3264,12 @@ namespace ZapretGUI
 
         private void BuildWheelBitmap()
         {
-            int sz = 156;
+            int sz = Math.Max(32, Width);
             Bitmap bmp = new Bitmap(sz, sz, PixelFormat.Format32bppPArgb);
             byte[] buf = new byte[sz * sz * 4];
             float cx = (sz - 1) * 0.5f;
             float cy = (sz - 1) * 0.5f;
-            float rMax = cx - 4f;
+            float rMax = cx - 4f * UiScale.Factor;
 
             for (int y = 0; y < sz; y++)
             {
@@ -3138,7 +3311,7 @@ namespace ZapretGUI
         {
             float cx = (Width - 1) * 0.5f;
             float cy = (Height - 1) * 0.5f;
-            float rMax = Math.Min(cx, cy) - 4f;
+            float rMax = Math.Min(cx, cy) - 4f * UiScale.Factor;
             float dx = x - cx;
             float dy = y - cy;
             float dist = (float)Math.Sqrt(dx * dx + dy * dy);
@@ -3194,11 +3367,12 @@ namespace ZapretGUI
                 g.DrawImage(_wheelBmp, 0, 0, Width, Height);
             }
 
+            float s = UiScale.Factor;
             float cx = (Width - 1) * 0.5f;
             float cy = (Height - 1) * 0.5f;
-            float rMax = Math.Min(cx, cy) - 4f;
+            float rMax = Math.Min(cx, cy) - 4f * s;
 
-            using (Pen ring = new Pen(UiTheme.SurfaceBorderStrong, 1.1f))
+            using (Pen ring = new Pen(UiTheme.SurfaceBorderStrong, 1.1f * s))
             {
                 g.DrawEllipse(ring, cx - rMax, cy - rMax, rMax * 2f, rMax * 2f);
             }
@@ -3207,13 +3381,14 @@ namespace ZapretGUI
             float px = cx + (float)Math.Cos(rad) * (_sat * rMax);
             float py = cy + (float)Math.Sin(rad) * (_sat * rMax);
 
+            float kr = 6f * s;
             using (SolidBrush selFill = new SolidBrush(SelectedColor))
-            using (Pen outerDark = new Pen(Color.FromArgb(180, 0, 0, 0), 3.0f))
-            using (Pen innerWhite = new Pen(Color.White, 1.8f))
+            using (Pen outerDark = new Pen(Color.FromArgb(180, 0, 0, 0), 3.0f * s))
+            using (Pen innerWhite = new Pen(Color.White, 1.8f * s))
             {
-                g.FillEllipse(selFill, px - 6f, py - 6f, 12f, 12f);
-                g.DrawEllipse(outerDark, px - 6f, py - 6f, 12f, 12f);
-                g.DrawEllipse(innerWhite, px - 6f, py - 6f, 12f, 12f);
+                g.FillEllipse(selFill, px - kr, py - kr, kr * 2f, kr * 2f);
+                g.DrawEllipse(outerDark, px - kr, py - kr, kr * 2f, kr * 2f);
+                g.DrawEllipse(innerWhite, px - kr, py - kr, kr * 2f, kr * 2f);
             }
         }
 
@@ -3245,7 +3420,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(22, 156);
+            Size = UiScale.Sz(22, 156);
             Cursor = Cursors.Hand;
         }
 
@@ -3259,7 +3434,7 @@ namespace ZapretGUI
 
         private void UpdateFromY(int y)
         {
-            float pad = 7f;
+            float pad = 7f * UiScale.Factor;
             float usable = Math.Max(1f, Height - pad * 2f);
             _val = 1f - GraphicsHelper.Clamp01((y - pad) / usable);
             Invalidate();
@@ -3300,8 +3475,10 @@ namespace ZapretGUI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(UiTheme.Surface);
 
-            float pad = 7f;
-            RectangleF barRect = new RectangleF(4f, pad, Width - 8f, Height - pad * 2f);
+            float s = UiScale.Factor;
+            float pad = 7f * s;
+            float marginX = 4f * s;
+            RectangleF barRect = new RectangleF(marginX, pad, Width - marginX * 2f, Height - pad * 2f);
             Color topCol = WispColorMath.HsvToRgb(_hue, _sat, 1f);
             using (GraphicsPath bp = GraphicsHelper.CreateRoundedRect(barRect, barRect.Width * 0.5f))
             using (LinearGradientBrush grad = new LinearGradientBrush(
@@ -3309,7 +3486,7 @@ namespace ZapretGUI
                 new PointF(0f, barRect.Bottom),
                 topCol,
                 Color.Black))
-            using (Pen border = new Pen(UiTheme.SurfaceBorderStrong, 1f))
+            using (Pen border = new Pen(UiTheme.SurfaceBorderStrong, Math.Max(1f, s)))
             {
                 g.FillPath(grad, bp);
                 g.DrawPath(border, bp);
@@ -3317,14 +3494,15 @@ namespace ZapretGUI
 
             float thumbY = barRect.Top + (1f - _val) * barRect.Height;
             float cx = Width * 0.5f;
+            float tr = 6.5f * s;
             Color cur = WispColorMath.HsvToRgb(_hue, _sat, _val);
             using (SolidBrush tb = new SolidBrush(cur))
-            using (Pen dark = new Pen(Color.FromArgb(180, 0, 0, 0), 2.8f))
-            using (Pen light = new Pen(Color.White, 1.6f))
+            using (Pen dark = new Pen(Color.FromArgb(180, 0, 0, 0), 2.8f * s))
+            using (Pen light = new Pen(Color.White, 1.6f * s))
             {
-                g.FillEllipse(tb, cx - 6.5f, thumbY - 6.5f, 13f, 13f);
-                g.DrawEllipse(dark, cx - 6.5f, thumbY - 6.5f, 13f, 13f);
-                g.DrawEllipse(light, cx - 6.5f, thumbY - 6.5f, 13f, 13f);
+                g.FillEllipse(tb, cx - tr, thumbY - tr, tr * 2f, tr * 2f);
+                g.DrawEllipse(dark, cx - tr, thumbY - tr, tr * 2f, tr * 2f);
+                g.DrawEllipse(light, cx - tr, thumbY - tr, tr * 2f, tr * 2f);
             }
         }
     }
@@ -3342,7 +3520,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(34, 30);
+            Size = UiScale.Sz(34, 30);
             Cursor = Cursors.Hand;
         }
 
@@ -3355,12 +3533,14 @@ namespace ZapretGUI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(UiTheme.Surface);
 
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
             Color bg = _hovered ? UiTheme.SurfaceElevated : UiTheme.TrackBg;
             Color border = _hovered ? UiTheme.StateAccent : UiTheme.SurfaceBorder;
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(rect, 8.5f))
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(rect, 8.5f * s))
             using (SolidBrush b = new SolidBrush(bg))
-            using (Pen pen = new Pen(border, 1f))
+            using (Pen pen = new Pen(border, penW))
             {
                 g.FillPath(b, p);
                 g.DrawPath(pen, p);
@@ -3368,13 +3548,14 @@ namespace ZapretGUI
 
             float cx = Width * 0.5f;
             float cy = Height * 0.5f;
+            float d = 5.2f * s;
             using (SolidBrush r1 = new SolidBrush(UiTheme.OfflineRose))
             using (SolidBrush r2 = new SolidBrush(UiTheme.OnlineMint))
             using (SolidBrush r3 = new SolidBrush(UiTheme.Amber))
             {
-                g.FillEllipse(r1, cx - 6.5f, cy - 5.0f, 5.2f, 5.2f);
-                g.FillEllipse(r2, cx + 1.3f, cy - 5.0f, 5.2f, 5.2f);
-                g.FillEllipse(r3, cx - 2.6f, cy + 1.2f, 5.2f, 5.2f);
+                g.FillEllipse(r1, cx - 6.5f * s, cy - 5.0f * s, d, d);
+                g.FillEllipse(r2, cx + 1.3f * s, cy - 5.0f * s, d, d);
+                g.FillEllipse(r3, cx - 2.6f * s, cy + 1.2f * s, d, d);
             }
         }
     }
@@ -3413,7 +3594,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(284, 50);
+            Size = UiScale.Sz(284, 50);
             Cursor = Cursors.Hand;
         }
 
@@ -3468,7 +3649,7 @@ namespace ZapretGUI
 
         private int HitSlot(int x)
         {
-            float gap = 5f;
+            float gap = 5f * UiScale.Factor;
             float w = (Width - gap * 3f) / 4f;
             for (int i = 0; i < 4; i++)
             {
@@ -3485,7 +3666,8 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Surface);
 
-            float gap = 5f;
+            float s = UiScale.Factor;
+            float gap = 5f * s;
             float w = (Width - gap * 3f) / 4f;
             Color accent = UiTheme.StateAccent;
 
@@ -3507,26 +3689,27 @@ namespace ZapretGUI
                         : (hov ? UiTheme.SurfaceElevated : UiTheme.TrackBg);
                     Color br = sel ? accent : (hov ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder);
 
-                    using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(r, 8f))
+                    using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(r, 8f * s))
                     using (SolidBrush b = new SolidBrush(bg))
-                    using (Pen pen = new Pen(br, sel ? 1.35f : 1f))
+                    using (Pen pen = new Pen(br, (sel ? 1.35f : 1f) * s))
                     {
                         g.FillPath(b, p);
                         g.DrawPath(pen, p);
                     }
 
                     float cx = sx + w * 0.5f;
-                    float cy = 17f;
+                    float cy = 17f * s;
+                    float swR = 8f * s;
                     using (SolidBrush sw = new SolidBrush(GetSlotColor(i)))
-                    using (Pen swPen = new Pen(UiTheme.SurfaceBorderStrong, 1f))
+                    using (Pen swPen = new Pen(UiTheme.SurfaceBorderStrong, Math.Max(1f, s)))
                     {
-                        g.FillEllipse(sw, cx - 8f, cy - 8f, 16f, 16f);
-                        g.DrawEllipse(swPen, cx - 8f, cy - 8f, 16f, 16f);
+                        g.FillEllipse(sw, cx - swR, cy - swR, swR * 2f, swR * 2f);
+                        g.DrawEllipse(swPen, cx - swR, cy - swR, swR * 2f, swR * 2f);
                     }
 
                     using (SolidBrush tb = new SolidBrush(sel ? UiTheme.TextPrimary : UiTheme.TextSecondary))
                     {
-                        g.DrawString(GetSlotName(i), _font, tb, new RectangleF(sx + 2f, Height - 19f, w - 4f, 15f), sf);
+                        g.DrawString(GetSlotName(i), _font, tb, new RectangleF(sx + 2f * s, Height - 19f * s, w - 4f * s, 15f * s), sf);
                     }
                 }
             }
@@ -3555,7 +3738,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(284, 46);
+            Size = UiScale.Sz(284, 46);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -3565,19 +3748,20 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Surface);
 
+            float s = UiScale.Factor;
             RectangleF outer = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath op = GraphicsHelper.CreateRoundedRect(outer, 9f))
+            using (GraphicsPath op = GraphicsHelper.CreateRoundedRect(outer, 9f * s))
             using (SolidBrush bg = new SolidBrush(UiTheme.Background))
-            using (Pen bp = new Pen(UiTheme.WindowBorder, 1.1f))
+            using (Pen bp = new Pen(UiTheme.WindowBorder, 1.1f * s))
             {
                 g.FillPath(bg, op);
                 g.DrawPath(bp, op);
             }
 
-            RectangleF card = new RectangleF(7f, 6f, Width - 14f, Height - 12f);
-            using (GraphicsPath cp = GraphicsHelper.CreateRoundedRect(card, 7.0f))
+            RectangleF card = new RectangleF(7f * s, 6f * s, Width - 14f * s, Height - 12f * s);
+            using (GraphicsPath cp = GraphicsHelper.CreateRoundedRect(card, 7.0f * s))
             using (SolidBrush cb = new SolidBrush(UiTheme.Surface))
-            using (Pen cpen = new Pen(UiTheme.SurfaceBorder, 1f))
+            using (Pen cpen = new Pen(UiTheme.SurfaceBorder, Math.Max(1f, s)))
             {
                 g.FillPath(cb, cp);
                 g.DrawPath(cpen, cp);
@@ -3586,20 +3770,20 @@ namespace ZapretGUI
             using (SolidBrush t1 = new SolidBrush(UiTheme.TextPrimary))
             using (SolidBrush t2 = new SolidBrush(UiTheme.TextMuted))
             {
-                g.DrawString(WispStrings.ThemeStudioPreviewLabel, _titleFont, t1, new PointF(16f, 9f));
-                g.DrawString("WISP \u00B7 Custom Studio", _subFont, t2, new PointF(16f, 24f));
+                g.DrawString(WispStrings.ThemeStudioPreviewLabel, _titleFont, t1, new PointF(16f * s, 9f * s));
+                g.DrawString("WISP \u00B7 Custom Studio", _subFont, t2, new PointF(16f * s, 24f * s));
             }
 
             // Neon preview rings (Off-Neon & On-Neon)
-            using (Pen offPen = new Pen(UiTheme.OfflineRose, 2.0f))
-            using (Pen onPen = new Pen(UiTheme.OnlineMint, 2.0f))
+            using (Pen offPen = new Pen(UiTheme.OfflineRose, 2.0f * s))
+            using (Pen onPen = new Pen(UiTheme.OnlineMint, 2.0f * s))
             using (SolidBrush offDot = new SolidBrush(UiTheme.OfflineRose))
             using (SolidBrush onDot = new SolidBrush(UiTheme.OnlineMint))
             {
-                g.DrawEllipse(offPen, Width - 58f, 14f, 18f, 18f);
-                g.FillEllipse(offDot, Width - 52f, 20f, 6f, 6f);
-                g.DrawEllipse(onPen, Width - 34f, 14f, 18f, 18f);
-                g.FillEllipse(onDot, Width - 28f, 20f, 6f, 6f);
+                g.DrawEllipse(offPen, Width - 58f * s, 14f * s, 18f * s, 18f * s);
+                g.FillEllipse(offDot, Width - 52f * s, 20f * s, 6f * s, 6f * s);
+                g.DrawEllipse(onPen, Width - 34f * s, 14f * s, 18f * s, 18f * s);
+                g.FillEllipse(onDot, Width - 28f * s, 20f * s, 6f * s, 6f * s);
             }
         }
 
@@ -3762,9 +3946,11 @@ namespace ZapretGUI
 
             if (fadeOutAlpha <= 0.02f) return;
 
+            float s = UiScale.Factor;
             // Ambient brand aura behind center
             float auraAlpha = (14f + 16f * GraphicsHelper.SmoothStep(0.10f, 0.62f, t)) * fadeOutAlpha;
-            RectangleF auraRect = new RectangleF(cx - 108f, cy - 108f, 216f, 216f);
+            float auraR = 108f * s;
+            RectangleF auraRect = new RectangleF(cx - auraR, cy - auraR, auraR * 2f, auraR * 2f);
             using (GraphicsPath auraPath = new GraphicsPath())
             {
                 auraPath.AddEllipse(auraRect);
@@ -3790,7 +3976,7 @@ namespace ZapretGUI
             float outerScale = 1.32f - 0.32f * flightEase + 0.024f * outerPulse;
             float outerAngle = -130f + t * 540f;
             float outerAlpha = GraphicsHelper.SmoothStep(0.0f, 0.12f, t) * fadeOutAlpha;
-            DrawRotatedRingBitmap(g, _outerCometBmp, cx, cy, 168f * outerScale, outerAngle, outerAlpha);
+            DrawRotatedRingBitmap(g, _outerCometBmp, cx, cy, 168f * s * outerScale, outerAngle, outerAlpha);
 
             if (t < 0.78f)
             {
@@ -3800,7 +3986,7 @@ namespace ZapretGUI
                     : (0.92f + 0.30f * GraphicsHelper.Clamp01((t - 0.52f) / 0.26f));
                 float innerAngle = 210f - t * 470f;
                 float innerAlpha = 0.58f * GraphicsHelper.SmoothStep(0.04f, 0.18f, t) * innerFade * fadeOutAlpha;
-                DrawRotatedRingBitmap(g, _innerCometBmp, cx, cy, 152f * innerScale, innerAngle, innerAlpha);
+                DrawRotatedRingBitmap(g, _innerCometBmp, cx, cy, 152f * s * innerScale, innerAngle, innerAlpha);
             }
 
             // Subtle expanding shockwave ring on ghost arrival
@@ -3808,11 +3994,11 @@ namespace ZapretGUI
             {
                 float pu = (t - 0.50f) / 0.36f;
                 float pe = 1f - (1f - pu) * (1f - pu);
-                float ringR = 54f + pe * 56f;
+                float ringR = (54f + pe * 56f) * s;
                 int pAlpha = (int)Math.Round((1f - pe) * 105f * fadeOutAlpha);
                 if (pAlpha > 3)
                 {
-                    using (Pen rp = new Pen(Color.FromArgb(pAlpha, UiTheme.OnlineMint), 1.6f))
+                    using (Pen rp = new Pen(Color.FromArgb(pAlpha, UiTheme.OnlineMint), 1.6f * s))
                     {
                         g.DrawEllipse(rp, cx - ringR, cy - ringR, ringR * 2f, ringR * 2f);
                     }
@@ -3820,14 +4006,14 @@ namespace ZapretGUI
             }
 
             // C2-continuous ghost orbital swoop -> smooth organic settle + blink (zero straightening snap)
-            float swoopR = 74f * (1f - flightEase);
+            float swoopR = 74f * s * (1f - flightEase);
             double swoopTheta = -Math.PI * 0.92 + flightEase * (Math.PI * 2.40);
             float vx = -(float)Math.Sin(swoopTheta);
             float vy = (float)Math.Cos(swoopTheta);
 
             float ghostX = cx + (float)Math.Cos(swoopTheta) * swoopR;
             float ghostY = cy + (float)Math.Sin(swoopTheta) * swoopR;
-            float ghostSize = 58f * (0.62f + 0.38f * flightEase);
+            float ghostSize = 58f * s * (0.62f + 0.38f * flightEase);
 
             float tilt = vx * 14f * speedFactor;
             float gazeX = vx * 0.048f * speedFactor;
@@ -3837,7 +4023,7 @@ namespace ZapretGUI
             float breatheAmp = 0.028f * settleIn * settleOut;
             float scaleY = 1.0f + breatheWave * breatheAmp;
             float scaleX = 1.0f - breatheWave * breatheAmp * 0.65f;
-            ghostY += breatheWave * 1.8f * settleIn;
+            ghostY += breatheWave * 1.8f * s * settleIn;
 
             float eyeOpen = 1.0f;
             if (t >= 0.62f && t <= 0.72f)
@@ -3857,7 +4043,7 @@ namespace ZapretGUI
                 body,
                 eye,
                 true,
-                2.0f * fadeOutAlpha,
+                2.0f * s * fadeOutAlpha,
                 t * 16f,
                 0.028f,
                 tilt,
@@ -3873,21 +4059,21 @@ namespace ZapretGUI
                 float wu = GraphicsHelper.Clamp01((t - 0.38f) / 0.22f);
                 float we = 1f - (1f - wu) * (1f - wu);
                 int wAlpha = (int)Math.Round(255f * we * fadeOutAlpha);
-                float slideY = (1f - we) * 11f;
+                float slideY = (1f - we) * 11f * s;
 
-                float logoH = 14.5f;
+                float logoH = 14.5f * s;
                 float logoW = WispBrandMark.MeasureWordmarkWidth(logoH);
                 Color logoCol = Color.FromArgb(wAlpha, UiTheme.TextPrimary);
                 Color accBase = GraphicsHelper.LerpColor(UiTheme.OfflineRose, UiTheme.OnlineMint, GraphicsHelper.SmoothStep(0.42f, 0.66f, t));
                 Color accCol = Color.FromArgb(wAlpha, accBase);
-                WispBrandMark.DrawWordmark(g, (Width - logoW) * 0.5f, cy + 78f + slideY, logoH, logoCol, accCol);
+                WispBrandMark.DrawWordmark(g, (Width - logoW) * 0.5f, cy + 78f * s + slideY, logoH, logoCol, accCol);
 
                 using (StringFormat sf = new StringFormat())
                 using (SolidBrush sb = new SolidBrush(Color.FromArgb((int)(wAlpha * 0.68f), UiTheme.TextMuted)))
                 {
                     sf.Alignment = StringAlignment.Center;
                     sf.LineAlignment = StringAlignment.Center;
-                    g.DrawString(WispStrings.SplashCheckingUpdates, _subFont, sb, new RectangleF(0f, cy + 104f + slideY, Width, 20f), sf);
+                    g.DrawString(WispStrings.SplashCheckingUpdates, _subFont, sb, new RectangleF(0f, cy + 104f * s + slideY, Width, 20f * s), sf);
                 }
             }
         }
@@ -3944,7 +4130,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             BackColor = Color.Transparent;
-            Size = new Size(100, 28);
+            Size = UiScale.Sz(100, 28);
             Cursor = Cursors.Hand;
         }
 
@@ -4043,11 +4229,11 @@ namespace ZapretGUI
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _isHovered = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _isHovered = false; Invalidate(); }
 
-        private static void DrawNeonIndicator(Graphics g, float cx, float cy, Color coreCol, float intensity, bool activeNeon)
+        private static void DrawNeonIndicator(Graphics g, float cx, float cy, Color coreCol, float intensity, bool activeNeon, float s)
         {
             if (!activeNeon)
             {
-                float idleR = 3.0f;
+                float idleR = 3.0f * s;
                 using (SolidBrush idleBrush = new SolidBrush(coreCol))
                 {
                     g.FillEllipse(idleBrush, cx - idleR, cy - idleR, idleR * 2f, idleR * 2f);
@@ -4058,7 +4244,7 @@ namespace ZapretGUI
             float k = GraphicsHelper.Clamp01(intensity);
 
             // Outer soft neon bloom
-            float outerR = 10.5f;
+            float outerR = 10.5f * s;
             using (GraphicsPath outerPath = new GraphicsPath())
             {
                 outerPath.AddEllipse(cx - outerR, cy - outerR, outerR * 2f, outerR * 2f);
@@ -4071,7 +4257,7 @@ namespace ZapretGUI
             }
 
             // Tight intense neon corona
-            float midR = 6.2f;
+            float midR = 6.2f * s;
             using (GraphicsPath midPath = new GraphicsPath())
             {
                 midPath.AddEllipse(cx - midR, cy - midR, midR * 2f, midR * 2f);
@@ -4084,18 +4270,18 @@ namespace ZapretGUI
             }
 
             // Saturated diode core
-            float coreR = 3.1f;
+            float coreR = 3.1f * s;
             using (SolidBrush coreBrush = new SolidBrush(coreCol))
             {
                 g.FillEllipse(coreBrush, cx - coreR, cy - coreR, coreR * 2f, coreR * 2f);
             }
 
             // Hot neon filament center
-            float hotR = 1.45f;
+            float hotR = 1.45f * s;
             Color hotCol = Color.FromArgb((int)Math.Round(215f * k), GraphicsHelper.LerpColor(coreCol, Color.White, 0.78f));
             using (SolidBrush hotBrush = new SolidBrush(hotCol))
             {
-                g.FillEllipse(hotBrush, cx - 0.3f - hotR, cy - 0.3f - hotR, hotR * 2f, hotR * 2f);
+                g.FillEllipse(hotBrush, cx - 0.3f * s - hotR, cy - 0.3f * s - hotR, hotR * 2f, hotR * 2f);
             }
         }
 
@@ -4165,10 +4351,12 @@ namespace ZapretGUI
                 }
             }
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 9f))
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 9f * s))
             using (SolidBrush fill = new SolidBrush(bg))
-            using (Pen border = new Pen(borderCol, 1f))
+            using (Pen border = new Pen(borderCol, penW))
             {
                 g.FillPath(fill, path);
                 g.DrawPath(border, path);
@@ -4179,7 +4367,7 @@ namespace ZapretGUI
                     double rad = _gleamAngleDeg * Math.PI / 180.0;
                     float gx = Width * 0.5f + (float)Math.Cos(rad) * (Width * 0.48f);
                     float gy = Height * 0.5f + (float)Math.Sin(rad) * (Height * 0.54f);
-                    float spotR = 34f;
+                    float spotR = 34f * s;
                     Color gleamCenter = UiTheme.IsLight ? Color.FromArgb(165, 110, 122, 148) : Color.FromArgb(205, 224, 232, 250);
                     Color gleamEdge = Color.FromArgb(0, gleamCenter);
                     using (GraphicsPath spotPath = new GraphicsPath())
@@ -4189,8 +4377,8 @@ namespace ZapretGUI
                         {
                             spotBrush.CenterColor = gleamCenter;
                             spotBrush.SurroundColors = new Color[] { gleamEdge };
-                            using (Pen softGleam = new Pen(spotBrush, 2.2f))
-                            using (Pen crispGleam = new Pen(spotBrush, 1.15f))
+                            using (Pen softGleam = new Pen(spotBrush, 2.2f * s))
+                            using (Pen crispGleam = new Pen(spotBrush, 1.15f * s))
                             {
                                 g.DrawPath(softGleam, path);
                                 g.DrawPath(crispGleam, path);
@@ -4200,9 +4388,9 @@ namespace ZapretGUI
                 }
             }
 
-            float ledCx = 14.5f;
+            float ledCx = 13.5f * s;
             float ledCy = Height * 0.5f;
-            DrawNeonIndicator(g, ledCx, ledCy, ledColor, neonPower, isNeon);
+            DrawNeonIndicator(g, ledCx, ledCy, ledColor, neonPower, isNeon, s);
 
             Color nameColor;
             if (invitePulse)
@@ -4219,7 +4407,8 @@ namespace ZapretGUI
             {
                 sf.Alignment = StringAlignment.Near;
                 sf.LineAlignment = StringAlignment.Center;
-                g.DrawString(_serviceName, _nameFont, nb, new RectangleF(25f, 0.5f, Width - 30f, Height - 1f), sf);
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                g.DrawString(_serviceName, _nameFont, nb, new RectangleF(23f * s, 0.5f, Width - 26f * s, Height - 1f), sf);
             }
         }
 
@@ -4254,7 +4443,7 @@ namespace ZapretGUI
                 true);
             DoubleBuffered = true;
             BackColor = Color.Transparent;
-            Size = new Size(284, 32);
+            Size = UiScale.Sz(284, 32);
         }
 
         public string NoticeText
@@ -4275,17 +4464,19 @@ namespace ZapretGUI
             Color badgeFg = UiTheme.IsLight ? Color.White : Color.FromArgb(26, 20, 10);
             Color txtCol = UiTheme.IsLight ? Color.FromArgb(128, 74, 10) : Color.FromArgb(236, 196, 116);
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 8f))
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 8f * s))
             using (SolidBrush fill = new SolidBrush(bg))
-            using (Pen pen = new Pen(border, 1f))
+            using (Pen pen = new Pen(border, penW))
             {
                 g.FillPath(fill, path);
                 g.DrawPath(pen, path);
             }
 
-            float badgeSize = 15f;
-            float bx = 9f;
+            float badgeSize = 15f * s;
+            float bx = 9f * s;
             float by = (Height - badgeSize) * 0.5f;
             using (SolidBrush bb = new SolidBrush(badgeBg))
             using (SolidBrush bf = new SolidBrush(badgeFg))
@@ -4303,7 +4494,7 @@ namespace ZapretGUI
                 sfT.Alignment = StringAlignment.Near;
                 sfT.LineAlignment = StringAlignment.Center;
                 sfT.Trimming = StringTrimming.EllipsisCharacter;
-                g.DrawString(_noticeText, _textFont, tb, new RectangleF(29f, 0.5f, Width - 35f, Height - 1f), sfT);
+                g.DrawString(_noticeText, _textFont, tb, new RectangleF(29f * s, 0.5f, Width - 35f * s, Height - 1f), sfT);
             }
         }
 
@@ -4802,9 +4993,9 @@ namespace ZapretGUI
     public class WispListFileGrid : Control
     {
         private const int Cols = 2;
-        private const int ChipH = 23;
-        private const int GapX = 6;
-        private const int GapY = 4;
+        private int ChipH { get { return UiScale.Px(23); } }
+        private int GapX { get { return UiScale.Px(6); } }
+        private int GapY { get { return UiScale.Px(4); } }
 
         private readonly List<ZapretListFile> _items = new List<ZapretListFile>();
         private int _selectedIndex = -1;
@@ -4825,7 +5016,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(284, 106);
+            Size = UiScale.Sz(284, 106);
             Cursor = Cursors.Hand;
         }
 
@@ -4957,7 +5148,11 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Surface);
 
-            float colW = (Width - GapX) * 0.5f;
+            float s = UiScale.Factor;
+            int chipH = ChipH;
+            int gapX = GapX;
+            int gapY = GapY;
+            float colW = (Width - gapX) * 0.5f;
             int visibleRows = 4;
             Color accent = UiTheme.StateAccent;
 
@@ -4975,9 +5170,9 @@ namespace ZapretGUI
                         int idx = (_scrollRow + r) * Cols + c;
                         if (idx >= _items.Count) break;
 
-                        float x = c * (colW + GapX);
-                        float y = r * (ChipH + GapY);
-                        RectangleF rect = new RectangleF(x + 0.5f, y + 0.5f, colW - 1f, ChipH - 1f);
+                        float x = c * (colW + gapX);
+                        float y = r * (chipH + gapY);
+                        RectangleF rect = new RectangleF(x + 0.5f, y + 0.5f, colW - 1f, chipH - 1f);
 
                         bool selected = (idx == _selectedIndex);
                         bool hovered = (idx == _hoverIndex);
@@ -4989,9 +5184,9 @@ namespace ZapretGUI
                             ? accent
                             : (hovered ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder);
 
-                        using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 6.5f))
+                        using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 6.5f * s))
                         using (SolidBrush fill = new SolidBrush(bg))
-                        using (Pen pen = new Pen(border, selected ? 1.25f : 1.0f))
+                        using (Pen pen = new Pen(border, (selected ? 1.25f : 1.0f) * s))
                         {
                             g.FillPath(fill, path);
                             g.DrawPath(pen, path);
@@ -4999,20 +5194,21 @@ namespace ZapretGUI
 
                         if (selected)
                         {
+                            float d = 4.6f * s;
                             using (SolidBrush dot = new SolidBrush(accent))
                             {
-                                g.FillEllipse(dot, x + 7f, y + ChipH * 0.5f - 2.3f, 4.6f, 4.6f);
+                                g.FillEllipse(dot, x + 7f * s, y + (chipH - d) * 0.5f, d, d);
                             }
                         }
 
-                        float textPadLeft = selected ? 15f : 8f;
+                        float textPadLeft = (selected ? 15f : 8f) * s;
                         Color txtCol = selected
                             ? UiTheme.TextPrimary
                             : (hovered ? UiTheme.TextPrimary : UiTheme.TextSecondary);
                         using (SolidBrush tb = new SolidBrush(txtCol))
                         {
                             string label = WispStrings.ListsChipShortName(_items[idx].FileName);
-                            g.DrawString(label, _font, tb, new RectangleF(x + textPadLeft, y, colW - textPadLeft - 5f, ChipH), sf);
+                            g.DrawString(label, _font, tb, new RectangleF(x + textPadLeft, y, colW - textPadLeft - 5f * s, chipH), sf);
                         }
                     }
                 }
@@ -5058,7 +5254,7 @@ namespace ZapretGUI
             BackColor = Color.Transparent;
             ForeColor = UiTheme.TextPrimary;
             Font = UiFonts.CreateText(9.3f, true);
-            Size = new Size(120, 38);
+            Size = UiScale.Sz(120, 38);
             Cursor = Cursors.Hand;
         }
 
@@ -5164,14 +5360,16 @@ namespace ZapretGUI
                 }
             }
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 10f))
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 10f * s))
             {
                 using (SolidBrush fill = new SolidBrush(bg))
                 {
                     g.FillPath(fill, path);
                 }
-                using (Pen pen = new Pen(border, 1f))
+                using (Pen pen = new Pen(border, penW))
                 {
                     g.DrawPath(pen, path);
                 }
@@ -5265,7 +5463,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(284, 44);
+            Size = UiScale.Sz(284, 44);
             Cursor = Cursors.Hand;
         }
 
@@ -5281,7 +5479,8 @@ namespace ZapretGUI
 
         private RectangleF GetDeleteRect(float sx, float w)
         {
-            return new RectangleF(sx + w - 14f, 2.5f, 11.5f, 11.5f);
+            float s = UiScale.Factor;
+            return new RectangleF(sx + w - 14f * s, 2.5f * s, 11.5f * s, 11.5f * s);
         }
 
         private void HitTest(int x, int y, out int slot, out bool onDelete)
@@ -5289,7 +5488,7 @@ namespace ZapretGUI
             slot = -1;
             onDelete = false;
             if (x < 0 || x >= Width || y < 0 || y >= Height) return;
-            float gap = 6f;
+            float gap = 6f * UiScale.Factor;
             float w = (Width - gap * 3f) / 4f;
             for (int i = 0; i < 4; i++)
             {
@@ -5371,7 +5570,8 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Surface);
 
-            float gap = 6f;
+            float s = UiScale.Factor;
+            float gap = 6f * s;
             float w = (Width - gap * 3f) / 4f;
             Color accent = UiTheme.StateAccent;
 
@@ -5390,9 +5590,9 @@ namespace ZapretGUI
 
                     if (p == null)
                     {
-                        using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(r, 8f))
+                        using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(r, 8f * s))
                         using (SolidBrush bg = new SolidBrush(hov ? UiTheme.SurfaceElevated : UiTheme.TrackBg))
-                        using (Pen dashed = new Pen(hov ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder, 1f))
+                        using (Pen dashed = new Pen(hov ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder, Math.Max(1f, s)))
                         {
                             dashed.DashStyle = DashStyle.Dash;
                             g.FillPath(bg, path);
@@ -5400,8 +5600,8 @@ namespace ZapretGUI
                         }
                         using (SolidBrush pb = new SolidBrush(hov ? UiTheme.TextPrimary : UiTheme.TextMuted))
                         {
-                            g.DrawString("+", _plusFont, pb, new RectangleF(sx, 3f, w, 16f), sf);
-                            g.DrawString(WispStrings.ThemeStudioSaveSlotEmpty(i + 1), _nameFont, pb, new RectangleF(sx + 2f, Height - 17f, w - 4f, 13f), sf);
+                            g.DrawString("+", _plusFont, pb, new RectangleF(sx, 3f * s, w, 16f * s), sf);
+                            g.DrawString(WispStrings.ThemeStudioSaveSlotEmpty(i + 1), _nameFont, pb, new RectangleF(sx + 2f * s, Height - 17f * s, w - 4f * s, 13f * s), sf);
                         }
                     }
                     else
@@ -5412,48 +5612,50 @@ namespace ZapretGUI
                             : (hov ? UiTheme.SurfaceElevated : UiTheme.TrackBg);
                         Color br = active ? accent : (hov ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder);
 
-                        using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(r, 8f))
+                        using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(r, 8f * s))
                         using (SolidBrush fill = new SolidBrush(bg))
-                        using (Pen pen = new Pen(br, active ? 1.35f : 1f))
+                        using (Pen pen = new Pen(br, (active ? 1.35f : 1f) * s))
                         {
                             g.FillPath(fill, path);
                             g.DrawPath(pen, path);
                         }
 
                         // Mini palette swatches (Background, Surface, OffNeon, OnNeon)
-                        float dotY = 9f;
-                        float cx = sx + w * 0.5f - (hov ? 3f : 0f);
+                        float dotY = 9f * s;
+                        float dotD = 7f * s;
+                        float cx = sx + w * 0.5f - (hov ? 3f * s : 0f);
                         using (SolidBrush b0 = new SolidBrush(p.Palette.Background))
                         using (SolidBrush b1 = new SolidBrush(p.Palette.Surface))
                         using (SolidBrush b2 = new SolidBrush(p.Palette.OfflineNeon))
                         using (SolidBrush b3 = new SolidBrush(p.Palette.OnlineNeon))
-                        using (Pen dp = new Pen(UiTheme.SurfaceBorderStrong, 0.8f))
+                        using (Pen dp = new Pen(UiTheme.SurfaceBorderStrong, Math.Max(0.8f, 0.8f * s)))
                         {
-                            g.FillEllipse(b0, cx - 15f, dotY, 7f, 7f);
-                            g.DrawEllipse(dp, cx - 15f, dotY, 7f, 7f);
-                            g.FillEllipse(b1, cx - 6f, dotY, 7f, 7f);
-                            g.DrawEllipse(dp, cx - 6f, dotY, 7f, 7f);
-                            g.FillEllipse(b2, cx + 3f, dotY, 7f, 7f);
-                            g.FillEllipse(b3, cx + 11f, dotY, 7f, 7f);
+                            g.FillEllipse(b0, cx - 15f * s, dotY, dotD, dotD);
+                            g.DrawEllipse(dp, cx - 15f * s, dotY, dotD, dotD);
+                            g.FillEllipse(b1, cx - 6f * s, dotY, dotD, dotD);
+                            g.DrawEllipse(dp, cx - 6f * s, dotY, dotD, dotD);
+                            g.FillEllipse(b2, cx + 3f * s, dotY, dotD, dotD);
+                            g.FillEllipse(b3, cx + 11f * s, dotY, dotD, dotD);
                         }
 
                         if (hov)
                         {
                             RectangleF delRect = GetDeleteRect(sx, w);
+                            float pad = 3.4f * s;
                             using (SolidBrush db = new SolidBrush(_hoverDelete ? UiTheme.Danger : Color.FromArgb(180, UiTheme.SurfaceBorderStrong)))
-                            using (Pen xp = new Pen(Color.White, 1.15f))
+                            using (Pen xp = new Pen(Color.White, 1.15f * s))
                             {
                                 xp.StartCap = LineCap.Round;
                                 xp.EndCap = LineCap.Round;
                                 g.FillEllipse(db, delRect);
-                                g.DrawLine(xp, delRect.X + 3.4f, delRect.Y + 3.4f, delRect.Right - 3.4f, delRect.Bottom - 3.4f);
-                                g.DrawLine(xp, delRect.Right - 3.4f, delRect.Y + 3.4f, delRect.X + 3.4f, delRect.Bottom - 3.4f);
+                                g.DrawLine(xp, delRect.X + pad, delRect.Y + pad, delRect.Right - pad, delRect.Bottom - pad);
+                                g.DrawLine(xp, delRect.Right - pad, delRect.Y + pad, delRect.X + pad, delRect.Bottom - pad);
                             }
                         }
 
                         using (SolidBrush tb = new SolidBrush(active ? UiTheme.TextPrimary : UiTheme.TextSecondary))
                         {
-                            g.DrawString(p.Name, _nameFont, tb, new RectangleF(sx + 3f, Height - 18f, w - 6f, 14f), sf);
+                            g.DrawString(p.Name, _nameFont, tb, new RectangleF(sx + 3f * s, Height - 18f * s, w - 6f * s, 14f * s), sf);
                         }
                     }
                 }
@@ -5487,7 +5689,7 @@ namespace ZapretGUI
             ShowInTaskbar = false;
             BackColor = UiTheme.IsLight ? UiTheme.Surface : Color.FromArgb(16, 16, 22);
             ForeColor = UiTheme.TextPrimary;
-            ClientSize = new Size(272, 134);
+            ClientSize = UiScale.Sz(272, 134);
             DoubleBuffered = true;
             KeyPreview = true;
 
@@ -5496,23 +5698,23 @@ namespace ZapretGUI
             title.Font = UiFonts.CreateDisplay(10.5f, true);
             title.ForeColor = UiTheme.TextPrimary;
             title.BackColor = Color.Transparent;
-            title.SetBounds(16, 12, 240, 20);
+            title.SetBounds(UiScale.Px(16), UiScale.Px(12), UiScale.Px(240), UiScale.Px(20));
 
             Label hint = new Label();
             hint.Text = WispStrings.PresetDialogHint;
             hint.Font = UiFonts.CreateSmall(8.0f, false);
             hint.ForeColor = UiTheme.TextMuted;
             hint.BackColor = Color.Transparent;
-            hint.SetBounds(16, 36, 240, 16);
+            hint.SetBounds(UiScale.Px(16), UiScale.Px(36), UiScale.Px(240), UiScale.Px(16));
 
             Panel inputBox = new Panel();
             inputBox.BackColor = UiTheme.InputBorder;
-            inputBox.Padding = new Padding(1);
-            inputBox.SetBounds(16, 56, 240, 26);
+            inputBox.Padding = new Padding(Math.Max(1, UiScale.Px(1)));
+            inputBox.SetBounds(UiScale.Px(16), UiScale.Px(56), UiScale.Px(240), UiScale.Px(26));
 
             Panel inputInner = new Panel();
             inputInner.BackColor = UiTheme.InputBg;
-            inputInner.Padding = new Padding(7, 4, 7, 3);
+            inputInner.Padding = UiScale.Pad(7, 4, 7, 3);
             inputInner.Dock = DockStyle.Fill;
 
             _input = new TextBox();
@@ -5531,7 +5733,7 @@ namespace ZapretGUI
             DarkButton saveBtn = new DarkButton();
             saveBtn.Text = WispStrings.PresetDialogSave;
             saveBtn.ButtonStyle = DarkButtonStyle.Primary;
-            saveBtn.SetBounds(16, 92, 114, 30);
+            saveBtn.SetBounds(UiScale.Px(16), UiScale.Px(92), UiScale.Px(114), UiScale.Px(30));
             saveBtn.Click += delegate(object sender, EventArgs e)
             {
                 DialogResult = DialogResult.OK;
@@ -5541,7 +5743,7 @@ namespace ZapretGUI
             DarkButton cancelBtn = new DarkButton();
             cancelBtn.Text = WispStrings.PresetDialogCancel;
             cancelBtn.ButtonStyle = DarkButtonStyle.Secondary;
-            cancelBtn.SetBounds(142, 92, 114, 30);
+            cancelBtn.SetBounds(UiScale.Px(142), UiScale.Px(92), UiScale.Px(114), UiScale.Px(30));
             cancelBtn.Click += delegate(object sender, EventArgs e)
             {
                 DialogResult = DialogResult.Cancel;
@@ -5620,7 +5822,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(98, 24);
+            Size = UiScale.Sz(98, 24);
             Cursor = Cursors.Hand;
         }
 
@@ -5634,29 +5836,32 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Background);
 
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
             Color accent = UiTheme.StateAccent;
             Color bg = _hovered ? UiTheme.SurfaceElevated : UiTheme.TrackBg;
             Color br = _hovered ? accent : (_hasUpdateBadge ? Color.FromArgb(165, accent) : UiTheme.SurfaceBorder);
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(rect, 7.5f))
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(rect, 7.5f * s))
             using (SolidBrush fill = new SolidBrush(bg))
-            using (Pen pen = new Pen(br, 1f))
+            using (Pen pen = new Pen(br, penW))
             {
                 g.FillPath(fill, p);
                 g.DrawPath(pen, p);
             }
 
             // Tiny crisp refresh-arrows glyph on left
-            float gx = 14f;
+            float gx = 13.5f * s;
             float gy = Height * 0.5f;
+            float gr = 4.2f * s;
             Color glyphCol = _hovered || _hasUpdateBadge ? accent : UiTheme.TextMuted;
-            using (Pen gp = new Pen(glyphCol, 1.35f))
+            using (Pen gp = new Pen(glyphCol, 1.35f * s))
             {
                 gp.StartCap = LineCap.Round;
                 gp.EndCap = LineCap.Round;
-                g.DrawArc(gp, gx - 4.2f, gy - 4.2f, 8.4f, 8.4f, -155f, 125f);
-                g.DrawArc(gp, gx - 4.2f, gy - 4.2f, 8.4f, 8.4f, 25f, 125f);
+                g.DrawArc(gp, gx - gr, gy - gr, gr * 2f, gr * 2f, -155f, 125f);
+                g.DrawArc(gp, gx - gr, gy - gr, gr * 2f, gr * 2f, 25f, 125f);
             }
 
             string text = _isChecking ? WispStrings.SettingsCheckingBtn : WispStrings.SettingsUpdatesBtn;
@@ -5666,7 +5871,8 @@ namespace ZapretGUI
                 sf.Alignment = StringAlignment.Center;
                 sf.LineAlignment = StringAlignment.Center;
                 sf.Trimming = StringTrimming.EllipsisCharacter;
-                g.DrawString(text, _font, tb, new RectangleF(20f, 1f, Width - (_hasUpdateBadge ? 30f : 23f), Height - 2f), sf);
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                g.DrawString(text, _font, tb, new RectangleF(19f * s, 1f, Width - (_hasUpdateBadge ? 29f : 22f) * s, Height - 2f), sf);
             }
 
             if (_hasUpdateBadge && !_isChecking)
@@ -5674,8 +5880,11 @@ namespace ZapretGUI
                 using (SolidBrush dotGlow = new SolidBrush(Color.FromArgb(85, accent)))
                 using (SolidBrush dotCore = new SolidBrush(accent))
                 {
-                    g.FillEllipse(dotGlow, Width - 13.5f, gy - 4.5f, 9f, 9f);
-                    g.FillEllipse(dotCore, Width - 11.5f, gy - 2.5f, 5f, 5f);
+                    float rGlow = 4.5f * s;
+                    float rCore = 2.5f * s;
+                    float dcx = Width - 9f * s;
+                    g.FillEllipse(dotGlow, dcx - rGlow, gy - rGlow, rGlow * 2f, rGlow * 2f);
+                    g.FillEllipse(dotCore, dcx - rCore, gy - rCore, rCore * 2f, rCore * 2f);
                 }
             }
         }
@@ -5709,7 +5918,7 @@ namespace ZapretGUI
                 ControlStyles.ResizeRedraw,
                 true);
             DoubleBuffered = true;
-            Size = new Size(70, 24);
+            Size = UiScale.Sz(70, 24);
             Cursor = Cursors.Hand;
         }
 
@@ -5723,14 +5932,16 @@ namespace ZapretGUI
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(UiTheme.Background);
 
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
             Color accent = _showDoneState ? UiTheme.OnlineMint : UiTheme.StateAccent;
             Color bg = _hovered ? UiTheme.SurfaceElevated : UiTheme.TrackBg;
             Color br = _showDoneState ? accent : (_hovered ? accent : UiTheme.SurfaceBorder);
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(rect, 7.5f))
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, Width - 1.5f * penW, Height - 1.5f * penW);
+            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(rect, 7.5f * s))
             using (SolidBrush fill = new SolidBrush(bg))
-            using (Pen pen = new Pen(br, 1f))
+            using (Pen pen = new Pen(br, penW))
             {
                 g.FillPath(fill, p);
                 g.DrawPath(pen, p);
@@ -5739,31 +5950,32 @@ namespace ZapretGUI
             if (!_showDoneState)
             {
                 // Tiny crisp shortcut glyph (rounded square + launch arrow)
-                float gx = 10f;
-                float gy = Height * 0.5f - 4f;
+                float gx = 10f * s;
+                float gy = Height * 0.5f - 4f * s;
                 Color gCol = _hovered ? accent : UiTheme.TextMuted;
-                using (Pen gp = new Pen(gCol, 1.25f))
+                using (Pen gp = new Pen(gCol, 1.25f * s))
                 {
                     gp.StartCap = LineCap.Round;
                     gp.EndCap = LineCap.Round;
                     gp.LineJoin = LineJoin.Round;
-                    g.DrawLine(gp, gx, gy + 2f, gx, gy + 7.5f);
-                    g.DrawLine(gp, gx, gy + 7.5f, gx + 5.5f, gy + 7.5f);
-                    g.DrawLine(gp, gx + 2.5f, gy + 5f, gx + 7.5f, gy);
-                    g.DrawLine(gp, gx + 4.3f, gy, gx + 7.5f, gy);
-                    g.DrawLine(gp, gx + 7.5f, gy, gx + 7.5f, gy + 3.2f);
+                    g.DrawLine(gp, gx, gy + 2f * s, gx, gy + 7.5f * s);
+                    g.DrawLine(gp, gx, gy + 7.5f * s, gx + 5.5f * s, gy + 7.5f * s);
+                    g.DrawLine(gp, gx + 2.5f * s, gy + 5f * s, gx + 7.5f * s, gy);
+                    g.DrawLine(gp, gx + 4.3f * s, gy, gx + 7.5f * s, gy);
+                    g.DrawLine(gp, gx + 7.5f * s, gy, gx + 7.5f * s, gy + 3.2f * s);
                 }
             }
 
             string text = _showDoneState ? WispStrings.SettingsShortcutDone : WispStrings.SettingsShortcutBtn;
-            float textX = _showDoneState ? 4f : 19f;
-            float textW = _showDoneState ? (Width - 8f) : (Width - 22f);
+            float textX = (_showDoneState ? 4f : 19f) * s;
+            float textW = Width - (_showDoneState ? 8f : 22f) * s;
             using (StringFormat sf = new StringFormat())
             using (SolidBrush tb = new SolidBrush(_showDoneState ? UiTheme.OnlineMint : (_hovered ? UiTheme.TextPrimary : UiTheme.TextSecondary)))
             {
                 sf.Alignment = StringAlignment.Center;
                 sf.LineAlignment = StringAlignment.Center;
                 sf.Trimming = StringTrimming.EllipsisCharacter;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
                 g.DrawString(text, _font, tb, new RectangleF(textX, 1f, textW, Height - 2f), sf);
             }
         }

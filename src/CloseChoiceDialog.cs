@@ -70,7 +70,7 @@ namespace ZapretGUI
             ShowInTaskbar = false;
             BackColor = UiTheme.IsLight ? UiTheme.Surface : Color.FromArgb(15, 15, 19);
             ForeColor = UiTheme.TextPrimary;
-            ClientSize = new Size(332, 240);
+            ClientSize = UiScale.Sz(332, 240);
             DoubleBuffered = true;
             KeyPreview = true;
 
@@ -80,7 +80,7 @@ namespace ZapretGUI
             titleLabel.ForeColor = UiTheme.TextPrimary;
             titleLabel.BackColor = Color.Transparent;
             titleLabel.AutoSize = false;
-            titleLabel.SetBounds(50, 21, 258, 24);
+            titleLabel.SetBounds(UiScale.Px(50), UiScale.Px(21), UiScale.Px(258), UiScale.Px(24));
             titleLabel.MouseDown += OnDragMouseDown;
 
             Label subLabel = new Label();
@@ -96,13 +96,13 @@ namespace ZapretGUI
             subLabel.ForeColor = UiTheme.TextMuted;
             subLabel.BackColor = Color.Transparent;
             subLabel.AutoSize = false;
-            subLabel.SetBounds(22, 54, 288, 38);
+            subLabel.SetBounds(UiScale.Px(22), UiScale.Px(54), UiScale.Px(288), UiScale.Px(38));
             subLabel.MouseDown += OnDragMouseDown;
 
             DarkButton minimizeBtn = new DarkButton();
             minimizeBtn.Text = WispStrings.CloseDialogMinBtn;
             minimizeBtn.ButtonStyle = DarkButtonStyle.Primary;
-            minimizeBtn.SetBounds(22, 102, 288, 38);
+            minimizeBtn.SetBounds(UiScale.Px(22), UiScale.Px(102), UiScale.Px(288), UiScale.Px(38));
             minimizeBtn.Click += delegate(object sender, EventArgs e)
             {
                 SelectedAction = CloseAction.MinimizeToTray;
@@ -113,7 +113,7 @@ namespace ZapretGUI
             DarkButton exitBtn = new DarkButton();
             exitBtn.Text = WispStrings.CloseDialogExitBtn;
             exitBtn.ButtonStyle = DarkButtonStyle.Danger;
-            exitBtn.SetBounds(22, 148, 288, 38);
+            exitBtn.SetBounds(UiScale.Px(22), UiScale.Px(148), UiScale.Px(288), UiScale.Px(38));
             exitBtn.Click += delegate(object sender, EventArgs e)
             {
                 SelectedAction = CloseAction.ExitAndKill;
@@ -124,7 +124,7 @@ namespace ZapretGUI
             DarkButton cancelBtn = new DarkButton();
             cancelBtn.Text = WispStrings.CloseDialogCancelBtn;
             cancelBtn.ButtonStyle = DarkButtonStyle.Secondary;
-            cancelBtn.SetBounds(22, 194, 288, 30);
+            cancelBtn.SetBounds(UiScale.Px(22), UiScale.Px(194), UiScale.Px(288), UiScale.Px(30));
             cancelBtn.Click += delegate(object sender, EventArgs e)
             {
                 SelectedAction = CloseAction.Cancel;
@@ -167,15 +167,16 @@ namespace ZapretGUI
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
+            float s = UiScale.Factor;
             WispGhostVector.DrawGhost(
                 g,
-                22f,
-                21f,
-                21f,
+                22f * s,
+                21f * s,
+                21f * s,
                 Color.White,
                 Color.FromArgb(18, 18, 22),
                 true,
-                1.2f);
+                1.2f * s);
 
             using (Pen borderPen = new Pen(UiTheme.SurfaceBorder, 1f))
             {

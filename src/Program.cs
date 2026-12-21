@@ -14,6 +14,7 @@ namespace ZapretGUI
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            UiScale.Initialize();
 
             bool createdNew;
             using (Mutex mutex = new Mutex(true, MutexName, out createdNew))

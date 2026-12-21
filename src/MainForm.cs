@@ -404,7 +404,8 @@ namespace ZapretGUI
             if (!skipSplash)
             {
                 _splashOverlay = new WispSplashOverlay();
-                _splashOverlay.SetBounds(2, 2, ClientSize.Width - 4, ClientSize.Height - 4);
+                int hostPadSplash = Math.Max(2, UiScale.Px(2));
+                _splashOverlay.SetBounds(hostPadSplash, hostPadSplash, ClientSize.Width - hostPadSplash * 2, ClientSize.Height - hostPadSplash * 2);
                 _splashOverlay.SplashFinished += OnSplashFinished;
                 Controls.Add(_splashOverlay);
                 _splashOverlay.BringToFront();
@@ -447,7 +448,7 @@ namespace ZapretGUI
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = UiTheme.Background;
             ForeColor = UiTheme.TextPrimary;
-            ClientSize = new Size(360, 496);
+            ClientSize = UiScale.Sz(360, 496);
             DoubleBuffered = true;
 
             _wispTooltips = new WispTooltipManager(this);
@@ -464,13 +465,16 @@ namespace ZapretGUI
 
         private void BuildBorderGeometry()
         {
+            float s = UiScale.Factor;
+            int excl = UiScale.Px(8);
             if (_borderRegion != null) _borderRegion.Dispose();
             _borderRegion = new Region(new Rectangle(0, 0, ClientSize.Width, ClientSize.Height));
-            _borderRegion.Exclude(new Rectangle(8, 8, ClientSize.Width - 16, ClientSize.Height - 16));
+            _borderRegion.Exclude(new Rectangle(excl, excl, ClientSize.Width - excl * 2, ClientSize.Height - excl * 2));
 
             if (_windowBorderPath != null) _windowBorderPath.Dispose();
-            RectangleF frameRect = new RectangleF(1.25f, 1.25f, ClientSize.Width - 2.5f, ClientSize.Height - 2.5f);
-            _windowBorderPath = GraphicsHelper.CreateRoundedRect(frameRect, 8.5f);
+            float inset = 1.25f * s;
+            RectangleF frameRect = new RectangleF(inset, inset, ClientSize.Width - inset * 2f, ClientSize.Height - inset * 2f);
+            _windowBorderPath = GraphicsHelper.CreateRoundedRect(frameRect, 8.5f * s);
         }
 
         private void RebuildWindowBorderTextures()
@@ -498,20 +502,21 @@ namespace ZapretGUI
                 pack.BrushConnecting = new TextureBrush(pack.TexConnecting, WrapMode.Clamp);
                 pack.BrushOnline = new TextureBrush(pack.TexOnline, WrapMode.Clamp);
 
-                pack.BaseBorderPen = new Pen(UiTheme.WindowBorder, 1f);
-                pack.SoftOfflinePen = new Pen(pack.BrushOffline, 4.0f);
+                float s = UiScale.Factor;
+                pack.BaseBorderPen = new Pen(UiTheme.WindowBorder, Math.Max(1f, s));
+                pack.SoftOfflinePen = new Pen(pack.BrushOffline, 4.0f * s);
                 pack.SoftOfflinePen.LineJoin = LineJoin.Round;
-                pack.CrispOfflinePen = new Pen(pack.BrushOffline, 1.4f);
+                pack.CrispOfflinePen = new Pen(pack.BrushOffline, 1.4f * s);
                 pack.CrispOfflinePen.LineJoin = LineJoin.Round;
 
-                pack.SoftOnlinePen = new Pen(pack.BrushOnline, 4.0f);
+                pack.SoftOnlinePen = new Pen(pack.BrushOnline, 4.0f * s);
                 pack.SoftOnlinePen.LineJoin = LineJoin.Round;
-                pack.CrispOnlinePen = new Pen(pack.BrushOnline, 1.4f);
+                pack.CrispOnlinePen = new Pen(pack.BrushOnline, 1.4f * s);
                 pack.CrispOnlinePen.LineJoin = LineJoin.Round;
 
-                pack.SoftConnPen = new Pen(pack.BrushConnecting, 4.0f);
+                pack.SoftConnPen = new Pen(pack.BrushConnecting, 4.0f * s);
                 pack.SoftConnPen.LineJoin = LineJoin.Round;
-                pack.CrispConnPen = new Pen(pack.BrushConnecting, 1.4f);
+                pack.CrispConnPen = new Pen(pack.BrushConnecting, 1.4f * s);
                 pack.CrispConnPen.LineJoin = LineJoin.Round;
 
                 pack.FlipBgBrush = new SolidBrush(UiTheme.Background);
@@ -589,6 +594,7 @@ namespace ZapretGUI
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            EnsureWindowOnScreen();
             if (!_settingsHost.IsHandleCreated)
             {
                 _settingsHost.CreateControl();
@@ -944,14 +950,15 @@ namespace ZapretGUI
 
         private void InitializeFrontHost()
         {
+            int hostPad = Math.Max(2, UiScale.Px(2));
             _frontHost = new ThemeHostPanel();
-            _frontHost.SetBounds(2, 2, ClientSize.Width - 4, ClientSize.Height - 4);
+            _frontHost.SetBounds(hostPad, hostPad, ClientSize.Width - hostPad * 2, ClientSize.Height - hostPad * 2);
             _frontHost.BackColor = UiTheme.Background;
             AttachDragHandlers(_frontHost);
             _frontHost.Paint += OnFrontHostPaint;
 
             _settingsBtn = new DarkWindowButton(WindowGlyphKind.Settings);
-            _settingsBtn.Location = new Point(244, 8);
+            _settingsBtn.Location = UiScale.Pt(244, 8);
             _settingsBtn.Click += delegate(object sender, EventArgs e)
             {
                 if (!_isFlipping && !_isTransitioning)
@@ -962,21 +969,21 @@ namespace ZapretGUI
             };
 
             _minBtn = new DarkWindowButton(WindowGlyphKind.Minimize);
-            _minBtn.Location = new Point(278, 8);
+            _minBtn.Location = UiScale.Pt(278, 8);
             _minBtn.Click += delegate(object sender, EventArgs e)
             {
                 WindowState = FormWindowState.Minimized;
             };
 
             _closeBtn = new DarkWindowButton(WindowGlyphKind.Close);
-            _closeBtn.Location = new Point(312, 8);
+            _closeBtn.Location = UiScale.Pt(312, 8);
             _closeBtn.Click += delegate(object sender, EventArgs e)
             {
                 Close();
             };
 
             _toggleButton = new WispToggleButton();
-            _toggleButton.Location = new Point((_frontHost.Width - _toggleButton.Width) / 2, 22);
+            _toggleButton.Location = new Point((_frontHost.Width - _toggleButton.Width) / 2, UiScale.Px(22));
             _toggleButton.Click += OnToggleButtonClick;
 
             _statusCaptionLabel = new Label();
@@ -985,27 +992,27 @@ namespace ZapretGUI
             _statusCaptionLabel.TextAlign = ContentAlignment.MiddleCenter;
             _statusCaptionLabel.AutoEllipsis = true;
             _statusCaptionLabel.AutoSize = false;
-            _statusCaptionLabel.SetBounds(22, 192, 312, 18);
+            _statusCaptionLabel.SetBounds(UiScale.Px(12), UiScale.Px(192), _frontHost.Width - UiScale.Px(24), UiScale.Px(20));
             AttachDragHandlers(_statusCaptionLabel);
 
             _discordLamp = new ServiceLampPill("Discord");
-            _discordLamp.Location = new Point(20, 232);
+            _discordLamp.Location = UiScale.Pt(20, 232);
             _discordLamp.Click += OnLampClicked;
 
             _youtubeLamp = new ServiceLampPill("YouTube");
-            _youtubeLamp.Location = new Point(128, 232);
+            _youtubeLamp.Location = UiScale.Pt(128, 232);
             _youtubeLamp.Click += OnLampClicked;
 
             _telegramLamp = new ServiceLampPill("Telegram");
             _telegramLamp.IsStandaloneToggle = true;
-            _telegramLamp.Location = new Point(236, 232);
+            _telegramLamp.Location = UiScale.Pt(236, 232);
             _telegramLamp.MouseUp += OnTelegramLampMouseUp;
 
             _profileCard = new RoundedPanel();
-            _profileCard.SetBounds(20, 274, 316, 162);
+            _profileCard.SetBounds(UiScale.Px(20), UiScale.Px(274), UiScale.Px(316), UiScale.Px(162));
 
             _profileDial = new WispRadialDial();
-            _profileDial.SetBounds(1, 1, 314, 160);
+            _profileDial.SetBounds(1, 1, _profileCard.Width - 2, _profileCard.Height - 2);
             _profileDial.SelectedIndexChanged += OnDialValueChanged;
             _profileDial.SelectedIndexCommitted += OnDialValueCommitted;
             _profileDial.DetentTicked += delegate(int detentIdx)
@@ -1041,7 +1048,7 @@ namespace ZapretGUI
             _footerCreditsLabel.BackColor = Color.Transparent;
             _footerCreditsLabel.TextAlign = ContentAlignment.MiddleCenter;
             _footerCreditsLabel.AutoSize = false;
-            _footerCreditsLabel.SetBounds(20, 450, 316, 22);
+            _footerCreditsLabel.SetBounds(UiScale.Px(8), UiScale.Px(450), _frontHost.Width - UiScale.Px(16), UiScale.Px(22));
             _footerCreditsLabel.LinkClicked += delegate(object sender, LinkLabelLinkClickedEventArgs e)
             {
                 string url = e.Link != null ? (e.Link.LinkData as string) : null;
@@ -1071,6 +1078,9 @@ namespace ZapretGUI
             _frontHost.Controls.Add(_telegramLamp);
             _frontHost.Controls.Add(_profileCard);
             _frontHost.Controls.Add(_footerCreditsLabel);
+            _settingsBtn.BringToFront();
+            _minBtn.BringToFront();
+            _closeBtn.BringToFront();
             _statusCaptionLabel.BringToFront();
 
             Controls.Add(_frontHost);
@@ -1078,14 +1088,15 @@ namespace ZapretGUI
 
         private void InitializeSettingsHost()
         {
+            int hostPad = Math.Max(2, UiScale.Px(2));
             _settingsHost = new ThemeHostPanel();
-            _settingsHost.SetBounds(2, 2, ClientSize.Width - 4, ClientSize.Height - 4);
+            _settingsHost.SetBounds(hostPad, hostPad, ClientSize.Width - hostPad * 2, ClientSize.Height - hostPad * 2);
             _settingsHost.BackColor = UiTheme.Background;
             AttachDragHandlers(_settingsHost);
             _settingsHost.Visible = false;
 
             _backBtn = new DarkWindowButton(WindowGlyphKind.Back);
-            _backBtn.Location = new Point(16, 8);
+            _backBtn.Location = UiScale.Pt(16, 8);
             _backBtn.Click += delegate(object sender, EventArgs e)
             {
                 if (_isFlipping) return;
@@ -1105,7 +1116,7 @@ namespace ZapretGUI
             _listsViewTitleLabel.BackColor = Color.Transparent;
             _listsViewTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
             _listsViewTitleLabel.AutoSize = false;
-            _listsViewTitleLabel.SetBounds(52, 12, 150, 22);
+            _listsViewTitleLabel.SetBounds(UiScale.Px(52), UiScale.Px(12), UiScale.Px(150), UiScale.Px(22));
             _listsViewTitleLabel.Visible = false;
             AttachDragHandlers(_listsViewTitleLabel);
 
@@ -1115,7 +1126,7 @@ namespace ZapretGUI
             _resetThemeLink.BackColor = Color.Transparent;
             _resetThemeLink.TextAlign = ContentAlignment.MiddleRight;
             _resetThemeLink.AutoSize = false;
-            _resetThemeLink.SetBounds(206, 15, 64, 18);
+            _resetThemeLink.SetBounds(UiScale.Px(204), UiScale.Px(15), UiScale.Px(68), UiScale.Px(18));
             _resetThemeLink.Visible = false;
             _resetThemeLink.LinkClicked += delegate(object sender, LinkLabelLinkClickedEventArgs e)
             {
@@ -1129,7 +1140,7 @@ namespace ZapretGUI
             _openListsFolderLink.BackColor = Color.Transparent;
             _openListsFolderLink.TextAlign = ContentAlignment.MiddleRight;
             _openListsFolderLink.AutoSize = false;
-            _openListsFolderLink.SetBounds(206, 15, 64, 18);
+            _openListsFolderLink.SetBounds(UiScale.Px(204), UiScale.Px(15), UiScale.Px(68), UiScale.Px(18));
             _openListsFolderLink.Visible = false;
             _openListsFolderLink.LinkClicked += delegate(object sender, LinkLabelLinkClickedEventArgs e)
             {
@@ -1150,27 +1161,27 @@ namespace ZapretGUI
             };
 
             _settingsMinBtn = new DarkWindowButton(WindowGlyphKind.Minimize);
-            _settingsMinBtn.Location = new Point(278, 8);
+            _settingsMinBtn.Location = UiScale.Pt(278, 8);
             _settingsMinBtn.Click += delegate(object sender, EventArgs e)
             {
                 WindowState = FormWindowState.Minimized;
             };
 
             _settingsCloseBtn = new DarkWindowButton(WindowGlyphKind.Close);
-            _settingsCloseBtn.Location = new Point(312, 8);
+            _settingsCloseBtn.Location = UiScale.Pt(312, 8);
             _settingsCloseBtn.Click += delegate(object sender, EventArgs e)
             {
                 Close();
             };
 
             _settingsMainView = new Panel();
-            _settingsMainView.SetBounds(0, 44, 356, 408);
+            _settingsMainView.SetBounds(0, UiScale.Px(44), UiScale.Px(356), UiScale.Px(408));
             _settingsMainView.BackColor = Color.Transparent;
             AttachDragHandlers(_settingsMainView);
 
             // Card 1: Compact grouped preferences (Classic|Custom + Studio button, Language)
             _prefsCard = new RoundedPanel();
-            _prefsCard.SetBounds(20, 2, 316, 108);
+            _prefsCard.SetBounds(UiScale.Px(20), UiScale.Px(2), UiScale.Px(316), UiScale.Px(108));
             AttachDragHandlers(_prefsCard);
             _prefsCard.Paint += OnPrefsCardPaint;
 
@@ -1178,13 +1189,13 @@ namespace ZapretGUI
             _themeTitleLabel.Font = UiFonts.CreateText(9.0f, true);
             _themeTitleLabel.BackColor = Color.Transparent;
             _themeTitleLabel.AutoSize = true;
-            _themeTitleLabel.Location = new Point(16, 16);
+            _themeTitleLabel.Location = UiScale.Pt(16, 16);
             AttachDragHandlers(_themeTitleLabel);
 
             _themeModeSwitch = new ThemeSegmentedSwitch();
-            _themeModeSwitch.Size = new Size(146, 30);
+            _themeModeSwitch.Size = UiScale.Sz(146, 30);
             _themeModeSwitch.SetInitialState(UiTheme.CurrentTheme == WispThemeId.Custom);
-            _themeModeSwitch.Location = new Point(114, 11);
+            _themeModeSwitch.Location = UiScale.Pt(114, 11);
             _themeModeSwitch.ThemeChanged += delegate(object sender, EventArgs e)
             {
                 WispSounds.PlayUiClick();
@@ -1192,7 +1203,7 @@ namespace ZapretGUI
             };
 
             _customizeThemeBtn = new WispPaletteButton();
-            _customizeThemeBtn.Location = new Point(266, 11);
+            _customizeThemeBtn.Location = UiScale.Pt(266, 11);
             _customizeThemeBtn.Click += delegate(object sender, EventArgs e)
             {
                 WispSounds.PlayUiClick();
@@ -1209,14 +1220,14 @@ namespace ZapretGUI
             _langTitleLabel.Font = UiFonts.CreateText(9.0f, true);
             _langTitleLabel.BackColor = Color.Transparent;
             _langTitleLabel.AutoSize = true;
-            _langTitleLabel.Location = new Point(16, 69);
+            _langTitleLabel.Location = UiScale.Pt(16, 69);
             AttachDragHandlers(_langTitleLabel);
 
             _langSwitch = new ThemeSegmentedSwitch();
-            _langSwitch.Size = new Size(104, 28);
+            _langSwitch.Size = UiScale.Sz(104, 28);
             _langSwitch.SetLabels(WispStrings.LangRu, WispStrings.LangEn);
             _langSwitch.SetInitialState(_settings.IsEnglish);
-            _langSwitch.Location = new Point(196, 65);
+            _langSwitch.Location = UiScale.Pt(196, 65);
             _langSwitch.ThemeChanged += delegate(object sender, EventArgs e)
             {
                 WispSounds.PlayUiClick();
@@ -1237,10 +1248,10 @@ namespace ZapretGUI
 
             // Card 2: Scrollable Ghost Wardrobe (uniform 4-column grid + HOLO GitHub card)
             _wardrobeCard = new RoundedPanel();
-            _wardrobeCard.SetBounds(20, 120, 316, 188);
+            _wardrobeCard.SetBounds(UiScale.Px(20), UiScale.Px(120), UiScale.Px(316), UiScale.Px(188));
 
             _wardrobeHeaderBar = new Panel();
-            _wardrobeHeaderBar.SetBounds(0, 0, 316, 40);
+            _wardrobeHeaderBar.SetBounds(0, 0, UiScale.Px(316), UiScale.Px(40));
             _wardrobeHeaderBar.BackColor = Color.Transparent;
             _wardrobeHeaderBar.Paint += OnWardrobeHeaderPaint;
             _wardrobeHeaderBar.MouseMove += OnWardrobeHeaderMouseMove;
@@ -1256,7 +1267,7 @@ namespace ZapretGUI
             _wardrobeHeaderBar.MouseDown += OnWardrobeHeaderMouseDown;
 
             _wardrobeStrip = new WispWardrobeStrip();
-            _wardrobeStrip.Location = new Point(16, 44);
+            _wardrobeStrip.Location = UiScale.Pt(16, 44);
             _wardrobeStrip.BindProgress(_progress);
             _wardrobeStrip.CosmeticSelected += delegate(object sender, EventArgs e)
             {
@@ -1284,7 +1295,7 @@ namespace ZapretGUI
 
             // Card 3: Clean Apple-style drill-down entry card to Lists Editor sub-view
             _listsEntryCard = new RoundedPanel();
-            _listsEntryCard.SetBounds(20, 320, 316, 56);
+            _listsEntryCard.SetBounds(UiScale.Px(20), UiScale.Px(320), UiScale.Px(316), UiScale.Px(56));
             _listsEntryCard.Cursor = Cursors.Hand;
             _listsEntryCard.Paint += OnListsEntryCardPaint;
             _listsEntryCard.MouseEnter += delegate(object sender, EventArgs e) { _listsEntryHovered = true; _listsEntryCard.Invalidate(); };
@@ -1305,15 +1316,15 @@ namespace ZapretGUI
 
             // Sub-view 2: Dedicated spacious Lists Editor (2-column chip grid + 188px editor)
             _listsViewPanel = new Panel();
-            _listsViewPanel.SetBounds(0, 44, 356, 408);
+            _listsViewPanel.SetBounds(0, UiScale.Px(44), UiScale.Px(356), UiScale.Px(408));
             _listsViewPanel.BackColor = Color.Transparent;
             _listsViewPanel.Visible = false;
 
             _listsFullCard = new RoundedPanel();
-            _listsFullCard.SetBounds(20, 2, 316, 404);
+            _listsFullCard.SetBounds(UiScale.Px(20), UiScale.Px(2), UiScale.Px(316), UiScale.Px(404));
 
             _listsFileGrid = new WispListFileGrid();
-            _listsFileGrid.Location = new Point(16, 14);
+            _listsFileGrid.Location = UiScale.Pt(16, 14);
             _listsFileGrid.SelectedIndexChanged += OnListsSelectorSelectedIndexChanged;
             _listsFileGrid.HoveredItemChanged += delegate(object sender, EventArgs e)
             {
@@ -1321,15 +1332,15 @@ namespace ZapretGUI
             };
 
             _listsWarningBanner = new AccentNoticeBanner();
-            _listsWarningBanner.Location = new Point(16, 126);
+            _listsWarningBanner.Location = UiScale.Pt(16, 126);
 
             _listEditorOuter = new Panel();
-            _listEditorOuter.SetBounds(16, 164, 284, 188);
-            _listEditorOuter.Padding = new Padding(1);
+            _listEditorOuter.SetBounds(UiScale.Px(16), UiScale.Px(164), UiScale.Px(284), UiScale.Px(188));
+            _listEditorOuter.Padding = new Padding(Math.Max(1, UiScale.Px(1)));
 
             _listEditorInner = new Panel();
             _listEditorInner.Dock = DockStyle.Fill;
-            _listEditorInner.Padding = new Padding(8, 6, 4, 6);
+            _listEditorInner.Padding = UiScale.Pad(8, 6, 4, 6);
 
             _listEditorBox = new TextBox();
             _listEditorBox.Multiline = true;
@@ -1353,11 +1364,11 @@ namespace ZapretGUI
             _listStatusLabel.BackColor = Color.Transparent;
             _listStatusLabel.AutoEllipsis = true;
             _listStatusLabel.AutoSize = false;
-            _listStatusLabel.SetBounds(16, 366, 160, 18);
+            _listStatusLabel.SetBounds(UiScale.Px(16), UiScale.Px(366), UiScale.Px(164), UiScale.Px(20));
 
             _saveListBtn = new DarkButton();
             _saveListBtn.ButtonStyle = DarkButtonStyle.Primary;
-            _saveListBtn.SetBounds(188, 361, 112, 30);
+            _saveListBtn.SetBounds(UiScale.Px(188), UiScale.Px(361), UiScale.Px(112), UiScale.Px(30));
             _saveListBtn.Click += OnSaveListButtonClick;
 
             _listsFullCard.Controls.Add(_listsFileGrid);
@@ -1370,15 +1381,15 @@ namespace ZapretGUI
 
             // Sub-view 3: Custom Theme Studio (4 slots + HSV wheel + brightness + quick presets + saved presets + preview)
             _themeStudioPanel = new Panel();
-            _themeStudioPanel.SetBounds(0, 44, 356, 408);
+            _themeStudioPanel.SetBounds(0, UiScale.Px(44), UiScale.Px(356), UiScale.Px(408));
             _themeStudioPanel.BackColor = Color.Transparent;
             _themeStudioPanel.Visible = false;
 
             _themeStudioCard = new RoundedPanel();
-            _themeStudioCard.SetBounds(20, 2, 316, 404);
+            _themeStudioCard.SetBounds(UiScale.Px(20), UiScale.Px(2), UiScale.Px(316), UiScale.Px(404));
 
             _themeSlotStrip = new WispThemeSlotStrip();
-            _themeSlotStrip.Location = new Point(16, 14);
+            _themeSlotStrip.Location = UiScale.Pt(16, 14);
             _themeSlotStrip.SetPalette(_customPalette);
             _themeSlotStrip.SelectedSlotChanged += delegate(object sender, EventArgs e)
             {
@@ -1387,7 +1398,7 @@ namespace ZapretGUI
             };
 
             _colorWheel = new WispColorWheel();
-            _colorWheel.Location = new Point(46, 76);
+            _colorWheel.Location = UiScale.Pt(46, 76);
             _colorWheel.ColorChanging += OnColorWheelOrBarChanging;
             _colorWheel.ColorCommitted += delegate(object sender, EventArgs e)
             {
@@ -1395,7 +1406,7 @@ namespace ZapretGUI
             };
 
             _brightnessBar = new WispBrightnessBar();
-            _brightnessBar.Location = new Point(222, 76);
+            _brightnessBar.Location = UiScale.Pt(222, 76);
             _brightnessBar.ValueChanging += OnColorWheelOrBarChanging;
             _brightnessBar.ValueCommitted += delegate(object sender, EventArgs e)
             {
@@ -1407,13 +1418,13 @@ namespace ZapretGUI
             _colorHexLabel.BackColor = Color.Transparent;
             _colorHexLabel.TextAlign = ContentAlignment.MiddleCenter;
             _colorHexLabel.AutoSize = false;
-            _colorHexLabel.SetBounds(16, 238, 284, 18);
+            _colorHexLabel.SetBounds(UiScale.Px(16), UiScale.Px(238), UiScale.Px(284), UiScale.Px(18));
 
             _presetsTitleLabel = new Label();
             _presetsTitleLabel.Font = UiFonts.CreateSmall(8.0f, true);
             _presetsTitleLabel.BackColor = Color.Transparent;
             _presetsTitleLabel.AutoSize = true;
-            _presetsTitleLabel.Location = new Point(16, 266);
+            _presetsTitleLabel.Location = UiScale.Pt(16, 266);
 
             _presetBtns = new DarkButton[4];
             for (int i = 0; i < 4; i++)
@@ -1422,7 +1433,7 @@ namespace ZapretGUI
                 DarkButton btn = new DarkButton();
                 btn.ButtonStyle = DarkButtonStyle.Secondary;
                 btn.Font = UiFonts.CreateSmall(7.8f, true);
-                btn.SetBounds(16 + i * 72, 286, 68, 28);
+                btn.SetBounds(UiScale.Px(16 + i * 72), UiScale.Px(286), UiScale.Px(68), UiScale.Px(28));
                 btn.Click += delegate(object sender, EventArgs e)
                 {
                     WispSounds.PlayUiClick();
@@ -1436,10 +1447,10 @@ namespace ZapretGUI
             _savedPresetsTitleLabel.Font = UiFonts.CreateSmall(8.0f, true);
             _savedPresetsTitleLabel.BackColor = Color.Transparent;
             _savedPresetsTitleLabel.AutoSize = true;
-            _savedPresetsTitleLabel.Location = new Point(16, 326);
+            _savedPresetsTitleLabel.Location = UiScale.Pt(16, 326);
 
             _savedPresetsStrip = new WispSavedPresetsStrip();
-            _savedPresetsStrip.Location = new Point(16, 346);
+            _savedPresetsStrip.Location = UiScale.Pt(16, 346);
             _savedPresetsStrip.BindSlots(_settings.SavedPresets, _customPalette);
             _savedPresetsStrip.ApplySlotRequested += delegate(object sender, WispSavedPresetEventArgs e)
             {
@@ -1472,11 +1483,11 @@ namespace ZapretGUI
             _settingsVersionLabel.TextAlign = ContentAlignment.MiddleLeft;
             _settingsVersionLabel.AutoEllipsis = true;
             _settingsVersionLabel.AutoSize = false;
-            _settingsVersionLabel.SetBounds(20, 461, 140, 20);
+            _settingsVersionLabel.SetBounds(UiScale.Px(20), UiScale.Px(461), UiScale.Px(140), UiScale.Px(20));
             AttachDragHandlers(_settingsVersionLabel);
 
             _shortcutBtn = new WispFooterShortcutButton();
-            _shortcutBtn.Location = new Point(164, 459);
+            _shortcutBtn.Location = UiScale.Pt(164, 459);
             _shortcutBtn.Click += delegate(object sender, EventArgs e)
             {
                 WispSounds.PlayUiClick();
@@ -1484,7 +1495,7 @@ namespace ZapretGUI
             };
 
             _checkUpdatesBtn = new WispFooterUpdateButton();
-            _checkUpdatesBtn.Location = new Point(238, 459);
+            _checkUpdatesBtn.Location = UiScale.Pt(238, 459);
             _checkUpdatesBtn.Click += delegate(object sender, EventArgs e)
             {
                 WispSounds.PlayUiClick();
@@ -1509,14 +1520,17 @@ namespace ZapretGUI
 
         private void OnPrefsCardPaint(object sender, PaintEventArgs e)
         {
-            using (Pen p = new Pen(UiTheme.SurfaceBorder, 1f))
+            float s = UiScale.Factor;
+            float y = 53f * s;
+            float pad = 16f * s;
+            using (Pen p = new Pen(UiTheme.SurfaceBorder, Math.Max(1f, s)))
             {
-                e.Graphics.DrawLine(p, 16, 53, _prefsCard.Width - 16, 53);
+                e.Graphics.DrawLine(p, pad, y, _prefsCard.Width - pad, y);
             }
         }
 
-        private static RectangleF WardrobeUpArrowRect() { return new RectangleF(256f, 10f, 20f, 20f); }
-        private static RectangleF WardrobeDownArrowRect() { return new RectangleF(280f, 10f, 20f, 20f); }
+        private static RectangleF WardrobeUpArrowRect() { return UiScale.RectF(256f, 10f, 20f, 20f); }
+        private static RectangleF WardrobeDownArrowRect() { return UiScale.RectF(280f, 10f, 20f, 20f); }
 
         private void OnWardrobeHeaderMouseMove(object sender, MouseEventArgs e)
         {
@@ -1557,27 +1571,28 @@ namespace ZapretGUI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
+            float s = UiScale.Factor;
             string title = WispStrings.WardrobeCardTitle;
             using (SolidBrush tb = new SolidBrush(UiTheme.TextPrimary))
             using (SolidBrush sb = new SolidBrush(UiTheme.TextMuted))
             {
-                g.DrawString(title, _listsHeaderTitleFont, tb, new RectangleF(16f, 5f, 195f, 20f), _listsHeaderSf);
-                g.DrawString(WispStrings.WardrobeUnlockedCount(_progress.UnlockedCount(), WispProgressState.TotalCosmeticsCount), _listsHeaderSubFont, sb, new RectangleF(16f, 22f, 120f, 16f), _listsHeaderSf);
+                g.DrawString(title, _listsHeaderTitleFont, tb, UiScale.RectF(16f, 5f, 195f, 20f), _listsHeaderSf);
+                g.DrawString(WispStrings.WardrobeUnlockedCount(_progress.UnlockedCount(), WispProgressState.TotalCosmeticsCount), _listsHeaderSubFont, sb, UiScale.RectF(16f, 22f, 140f, 16f), _listsHeaderSf);
             }
 
-            DrawWardrobeChevronBtn(g, WardrobeUpArrowRect(), true, _wardrobeStrip != null && _wardrobeStrip.CanScrollUp, _wardrobeArrowHover == 1);
-            DrawWardrobeChevronBtn(g, WardrobeDownArrowRect(), false, _wardrobeStrip != null && _wardrobeStrip.CanScrollDown, _wardrobeArrowHover == 2);
+            DrawWardrobeChevronBtn(g, WardrobeUpArrowRect(), true, _wardrobeStrip != null && _wardrobeStrip.CanScrollUp, _wardrobeArrowHover == 1, s);
+            DrawWardrobeChevronBtn(g, WardrobeDownArrowRect(), false, _wardrobeStrip != null && _wardrobeStrip.CanScrollDown, _wardrobeArrowHover == 2, s);
         }
 
-        private static void DrawWardrobeChevronBtn(Graphics g, RectangleF r, bool up, bool enabled, bool hovered)
+        private static void DrawWardrobeChevronBtn(Graphics g, RectangleF r, bool up, bool enabled, bool hovered, float s)
         {
             Color bg = hovered && enabled ? UiTheme.SurfaceElevated : UiTheme.TrackBg;
             Color br = hovered && enabled ? UiTheme.StateAccent : UiTheme.SurfaceBorder;
             Color fg = enabled ? (hovered ? UiTheme.TextPrimary : UiTheme.TextSecondary) : UiTheme.TextWhisper;
 
-            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(r, 6f))
+            using (GraphicsPath p = GraphicsHelper.CreateRoundedRect(r, 6f * s))
             using (SolidBrush b = new SolidBrush(bg))
-            using (Pen pen = new Pen(br, 1f))
+            using (Pen pen = new Pen(br, Math.Max(1f, s)))
             {
                 g.FillPath(b, p);
                 g.DrawPath(pen, p);
@@ -1585,17 +1600,18 @@ namespace ZapretGUI
 
             float cx = r.X + r.Width * 0.5f;
             float cy = r.Y + r.Height * 0.5f;
-            float dy = up ? 1.8f : -1.8f;
-            using (Pen cp = new Pen(fg, 1.55f))
+            float dy = (up ? 1.8f : -1.8f) * s;
+            float dx = 3.6f * s;
+            using (Pen cp = new Pen(fg, 1.55f * s))
             {
                 cp.StartCap = LineCap.Round;
                 cp.EndCap = LineCap.Round;
                 cp.LineJoin = LineJoin.Round;
                 g.DrawLines(cp, new PointF[]
                 {
-                    new PointF(cx - 3.6f, cy + dy),
+                    new PointF(cx - dx, cy + dy),
                     new PointF(cx, cy - dy),
-                    new PointF(cx + 3.6f, cy + dy)
+                    new PointF(cx + dx, cy + dy)
                 });
             }
         }
@@ -1606,12 +1622,14 @@ namespace ZapretGUI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
+            float s = UiScale.Factor;
+            float penW = Math.Max(1f, s);
             Color bg = _listsEntryHovered ? UiTheme.SurfaceElevated : UiTheme.Surface;
             Color border = _listsEntryHovered ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder;
-            RectangleF rect = new RectangleF(0.5f, 0.5f, _listsEntryCard.Width - 1.5f, _listsEntryCard.Height - 1.5f);
-            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 14f))
+            RectangleF rect = new RectangleF(0.5f * penW, 0.5f * penW, _listsEntryCard.Width - 1.5f * penW, _listsEntryCard.Height - 1.5f * penW);
+            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(rect, 14f * s))
             using (SolidBrush fill = new SolidBrush(bg))
-            using (Pen pen = new Pen(border, 1f))
+            using (Pen pen = new Pen(border, penW))
             {
                 g.FillPath(fill, path);
                 g.DrawPath(pen, path);
@@ -1620,20 +1638,22 @@ namespace ZapretGUI
             using (SolidBrush tb = new SolidBrush(UiTheme.TextPrimary))
             using (SolidBrush sb = new SolidBrush(UiTheme.TextMuted))
             {
-                g.DrawString(WispStrings.ListsCardTitle, _listsHeaderTitleFont, tb, new RectangleF(16f, 8f, 220f, 22f), _listsHeaderSf);
-                g.DrawString(WispStrings.ListsEntrySubtitle(_listFiles.Count), _listsHeaderSubFont, sb, new RectangleF(16f, 28f, 230f, 18f), _listsHeaderSf);
+                g.DrawString(WispStrings.ListsCardTitle, _listsHeaderTitleFont, tb, UiScale.RectF(16f, 8f, 240f, 22f), _listsHeaderSf);
+                g.DrawString(WispStrings.ListsEntrySubtitle(_listFiles.Count), _listsHeaderSubFont, sb, UiScale.RectF(16f, 28f, 245f, 18f), _listsHeaderSf);
             }
 
-            float cx = _listsEntryCard.Width - 20f;
+            float cx = _listsEntryCard.Width - 20f * s;
             float cy = _listsEntryCard.Height * 0.5f;
+            float cdx = 2.5f * s;
+            float cdy = 4.5f * s;
             Color chevCol = _listsEntryHovered ? UiTheme.StateAccent : UiTheme.TextMuted;
-            using (Pen cp = new Pen(chevCol, 1.7f))
+            using (Pen cp = new Pen(chevCol, 1.7f * s))
             {
                 cp.StartCap = LineCap.Round;
                 cp.EndCap = LineCap.Round;
                 cp.LineJoin = LineJoin.Round;
-                g.DrawLine(cp, cx - 2.5f, cy - 4.5f, cx + 2.5f, cy);
-                g.DrawLine(cp, cx + 2.5f, cy, cx - 2.5f, cy + 4.5f);
+                g.DrawLine(cp, cx - cdx, cy - cdy, cx + cdx, cy);
+                g.DrawLine(cp, cx + cdx, cy, cx - cdx, cy + cdy);
             }
         }
 
@@ -2644,17 +2664,18 @@ namespace ZapretGUI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
+            float s = UiScale.Factor;
             WispGhostVector.DrawGhost(
                 g,
-                20f,
-                13f,
-                18f,
+                20f * s,
+                13f * s,
+                18f * s,
                 Color.White,
                 Color.FromArgb(16, 16, 20),
                 true,
                 1.0f);
 
-            WispBrandMark.DrawWordmark(g, 44f, 18.0f, 8.0f, UiTheme.TextPrimary, UiTheme.StateAccent);
+            WispBrandMark.DrawWordmark(g, 44f * s, 18.0f * s, 8.0f * s, UiTheme.TextPrimary, UiTheme.StateAccent);
         }
 
         private void DrawConicWindowRim(Graphics g, GraphicsPath borderPath, TextureBrush cachedBrush, Pen softCachedPen, Pen crispCachedPen, Bitmap tex, float weight)
@@ -2689,14 +2710,15 @@ namespace ZapretGUI
 
             using (TextureBrush tb = new TextureBrush(tex, new RectangleF(0f, 0f, tex.Width, tex.Height), _borderIa))
             {
+                float s = UiScale.Factor;
                 tb.WrapMode = WrapMode.Clamp;
                 tb.Transform = _borderMatrix;
-                using (Pen softPen = new Pen(tb, 4.0f))
+                using (Pen softPen = new Pen(tb, 4.0f * s))
                 {
                     softPen.LineJoin = LineJoin.Round;
                     g.DrawPath(softPen, borderPath);
                 }
-                using (Pen crispPen = new Pen(tb, 1.4f))
+                using (Pen crispPen = new Pen(tb, 1.4f * s))
                 {
                     crispPen.LineJoin = LineJoin.Round;
                     g.DrawPath(crispPen, borderPath);
@@ -3579,7 +3601,8 @@ namespace ZapretGUI
                 if (_splashOverlay == null)
                 {
                     _splashOverlay = new WispSplashOverlay();
-                    _splashOverlay.SetBounds(2, 2, ClientSize.Width - 4, ClientSize.Height - 4);
+                    int hostPadPrev = Math.Max(2, UiScale.Px(2));
+                    _splashOverlay.SetBounds(hostPadPrev, hostPadPrev, ClientSize.Width - hostPadPrev * 2, ClientSize.Height - hostPadPrev * 2);
                     Controls.Add(_splashOverlay);
                     _splashOverlay.BringToFront();
                 }
@@ -3690,12 +3713,33 @@ namespace ZapretGUI
             if (oldHandle != IntPtr.Zero) DestroyIcon(oldHandle);
         }
 
+        private void EnsureWindowOnScreen()
+        {
+            if (IsDisposed || WindowState == FormWindowState.Minimized) return;
+            try
+            {
+                Screen scr = Screen.FromControl(this);
+                Rectangle wa = scr.WorkingArea;
+                int nx = Left;
+                int ny = Top;
+                if (nx + Width > wa.Right) nx = wa.Right - Width;
+                if (ny + Height > wa.Bottom) ny = wa.Bottom - Height;
+                if (nx < wa.Left) nx = wa.Left;
+                if (ny < wa.Top) ny = wa.Top;
+                if (nx != Left || ny != Top) Location = new Point(nx, ny);
+            }
+            catch
+            {
+            }
+        }
+
         public void RestoreFromTray()
         {
             if (IsDisposed) return;
 
             if (!Visible) Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            EnsureWindowOnScreen();
             Activate();
             UpdateAnimationTimerState();
         }

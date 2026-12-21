@@ -107,14 +107,15 @@ namespace ZapretGUI
             _accentColor = (content != null && !content.AccentColor.IsEmpty) ? content.AccentColor : UiTheme.StateAccent;
             BackColor = UiTheme.IsLight ? Color.FromArgb(255, 255, 255) : Color.FromArgb(24, 24, 31);
 
-            const float padLeft = 14f;
-            const float padRight = 14f;
-            const float padTop = 10f;
-            const float padBottom = 11f;
-            const float maxTextWidth = 236f;
-            const float dotIndent = 13f;
+            float s = UiScale.Factor;
+            float padLeft = 14f * s;
+            float padRight = 14f * s;
+            float padTop = 10f * s;
+            float padBottom = 11f * s;
+            float maxTextWidth = 236f * s;
+            float dotIndent = 13f * s;
 
-            float textWidth = 84f;
+            float textWidth = 84f * s;
             float titleH = 0f;
             float bodyH = 0f;
 
@@ -126,24 +127,24 @@ namespace ZapretGUI
                     sf.Trimming = StringTrimming.Word;
                     if (!string.IsNullOrEmpty(_title))
                     {
-                        SizeF ts = g.MeasureString(_title, _titleFont, (int)(maxTextWidth - dotIndent), sf);
+                        SizeF ts = g.MeasureString(_title, _titleFont, (int)Math.Ceiling(maxTextWidth - dotIndent), sf);
                         textWidth = Math.Max(textWidth, ts.Width + dotIndent);
                         titleH = (float)Math.Ceiling(ts.Height);
                     }
                     if (!string.IsNullOrEmpty(_body))
                     {
-                        SizeF bs = g.MeasureString(_body, _bodyFont, (int)maxTextWidth, sf);
+                        SizeF bs = g.MeasureString(_body, _bodyFont, (int)Math.Ceiling(maxTextWidth), sf);
                         textWidth = Math.Max(textWidth, bs.Width);
                         bodyH = (float)Math.Ceiling(bs.Height);
                     }
                 }
             }
 
-            float contentW = Math.Min(maxTextWidth, Math.Max(118f, (float)Math.Ceiling(textWidth) + 2f));
-            float gap = (!string.IsNullOrEmpty(_title) && !string.IsNullOrEmpty(_body)) ? 5f : 0f;
+            float contentW = Math.Min(maxTextWidth, Math.Max(118f * s, (float)Math.Ceiling(textWidth) + 2f * s));
+            float gap = (!string.IsNullOrEmpty(_title) && !string.IsNullOrEmpty(_body)) ? (5f * s) : 0f;
 
-            _titleRect = new RectangleF(padLeft + dotIndent, padTop, Math.Max(40f, contentW - dotIndent), titleH + 2f);
-            _bodyRect = new RectangleF(padLeft, padTop + titleH + gap, contentW, bodyH + 2f);
+            _titleRect = new RectangleF(padLeft + dotIndent, padTop, Math.Max(40f * s, contentW - dotIndent), titleH + 2f * s);
+            _bodyRect = new RectangleF(padLeft, padTop + titleH + gap, contentW, bodyH + 2f * s);
 
             int winW = (int)Math.Ceiling(padLeft + contentW + padRight);
             int winH = (int)Math.Ceiling(padTop + titleH + gap + bodyH + padBottom);
@@ -206,8 +207,9 @@ namespace ZapretGUI
             Color titleCol = UiTheme.TextPrimary;
             Color bodyCol = UiTheme.TextSecondary;
 
+            float s = UiScale.Factor;
             RectangleF outer = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(outer, 11f))
+            using (GraphicsPath path = GraphicsHelper.CreateRoundedRect(outer, 11f * s))
             {
                 using (LinearGradientBrush bgBrush = new LinearGradientBrush(
                     new PointF(0f, 0f),
@@ -221,9 +223,9 @@ namespace ZapretGUI
                 // Delicate top-left ambient accent glow + crisp inner top edge highlight
                 GraphicsState st = g.Save();
                 g.SetClip(path);
-                float dotCx = 18.5f;
-                float dotCy = 18.5f;
-                float glowR = 64f;
+                float dotCx = 18.5f * s;
+                float dotCy = 18.5f * s;
+                float glowR = 64f * s;
                 using (GraphicsPath glowPath = new GraphicsPath())
                 {
                     glowPath.AddEllipse(dotCx - glowR, dotCy - glowR, glowR * 2f, glowR * 2f);
@@ -236,14 +238,14 @@ namespace ZapretGUI
                 }
                 if (!light)
                 {
-                    using (Pen topHi = new Pen(Color.FromArgb(20, 255, 255, 255), 1f))
+                    using (Pen topHi = new Pen(Color.FromArgb(20, 255, 255, 255), Math.Max(1f, 1f * s)))
                     {
-                        g.DrawLine(topHi, 10f, 1.5f, Width - 10f, 1.5f);
+                        g.DrawLine(topHi, 10f * s, 1.5f * s, Width - 10f * s, 1.5f * s);
                     }
                 }
                 g.Restore(st);
 
-                using (Pen bp = new Pen(border, 1f))
+                using (Pen bp = new Pen(border, Math.Max(1f, 1f * s)))
                 {
                     g.DrawPath(bp, path);
                 }
@@ -252,9 +254,9 @@ namespace ZapretGUI
             // Neon mini accent dot beside the title
             if (!string.IsNullOrEmpty(_title))
             {
-                float dotCx = 18.5f;
-                float dotCy = _titleRect.Y + Math.Min(16f, _titleRect.Height) * 0.48f;
-                float haloR = 6.5f;
+                float dotCx = 18.5f * s;
+                float dotCy = _titleRect.Y + Math.Min(16f * s, _titleRect.Height) * 0.48f;
+                float haloR = 6.5f * s;
                 using (GraphicsPath hp = new GraphicsPath())
                 {
                     hp.AddEllipse(dotCx - haloR, dotCy - haloR, haloR * 2f, haloR * 2f);
@@ -265,7 +267,7 @@ namespace ZapretGUI
                         g.FillPath(hb, hp);
                     }
                 }
-                float dotR = 2.6f;
+                float dotR = 2.6f * s;
                 using (SolidBrush db = new SolidBrush(_accentColor))
                 {
                     g.FillEllipse(db, dotCx - dotR, dotCy - dotR, dotR * 2f, dotR * 2f);
@@ -641,7 +643,7 @@ namespace ZapretGUI
 
             int popW = _popup.Width;
             int popH = _popup.Height;
-            int gap = 8;
+            int gap = UiScale.Px(8);
 
             int x = anchorScreen.Left + (anchorScreen.Width - popW) / 2;
             int y = anchorScreen.Top - popH - gap;

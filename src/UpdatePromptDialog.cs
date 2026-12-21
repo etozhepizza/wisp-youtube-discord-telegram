@@ -75,7 +75,7 @@ namespace ZapretGUI
             ShowInTaskbar = false;
             BackColor = UiTheme.IsLight ? UiTheme.Surface : Color.FromArgb(15, 15, 20);
             ForeColor = UiTheme.TextPrimary;
-            ClientSize = new Size(348, 304);
+            ClientSize = UiScale.Sz(348, 304);
             DoubleBuffered = true;
             KeyPreview = true;
 
@@ -87,11 +87,11 @@ namespace ZapretGUI
             _titleLabel.ForeColor = UiTheme.TextPrimary;
             _titleLabel.BackColor = Color.Transparent;
             _titleLabel.AutoSize = false;
-            _titleLabel.SetBounds(52, 18, 276, 24);
+            _titleLabel.SetBounds(UiScale.Px(52), UiScale.Px(18), UiScale.Px(276), UiScale.Px(24));
             _titleLabel.MouseDown += OnDragMouseDown;
 
             _rowsPanel = new Panel();
-            _rowsPanel.SetBounds(18, 56, 312, 156);
+            _rowsPanel.SetBounds(UiScale.Px(18), UiScale.Px(56), UiScale.Px(312), UiScale.Px(156));
             _rowsPanel.BackColor = Color.Transparent;
             _rowsPanel.Cursor = Cursors.Hand;
             _rowsPanel.Paint += OnRowsPanelPaint;
@@ -105,16 +105,16 @@ namespace ZapretGUI
             _statusLabel.BackColor = Color.Transparent;
             _statusLabel.AutoEllipsis = true;
             _statusLabel.AutoSize = false;
-            _statusLabel.SetBounds(20, 218, 308, 16);
+            _statusLabel.SetBounds(UiScale.Px(20), UiScale.Px(218), UiScale.Px(308), UiScale.Px(16));
             _statusLabel.Visible = false;
 
             _progressTrack = new Panel();
-            _progressTrack.SetBounds(20, 236, 308, 5);
+            _progressTrack.SetBounds(UiScale.Px(20), UiScale.Px(236), UiScale.Px(308), Math.Max(3, UiScale.Px(5)));
             _progressTrack.BackColor = UiTheme.TrackBg;
             _progressTrack.Visible = false;
 
             _progressFill = new Panel();
-            _progressFill.SetBounds(0, 0, 0, 5);
+            _progressFill.SetBounds(0, 0, 0, Math.Max(3, UiScale.Px(5)));
             _progressFill.BackColor = UiTheme.OnlineMint;
             _progressTrack.Controls.Add(_progressFill);
 
@@ -131,11 +131,11 @@ namespace ZapretGUI
             if (hasWisp || hasZapret)
             {
                 _primaryBtn.Text = WispStrings.UpdateActionAuto;
-                _primaryBtn.SetBounds(20, 250, 150, 36);
+                _primaryBtn.SetBounds(UiScale.Px(20), UiScale.Px(250), UiScale.Px(150), UiScale.Px(36));
                 _primaryBtn.Click += OnPrimaryUpdateClick;
 
                 _secondaryBtn.Text = WispStrings.UpdateDialogNoBtn;
-                _secondaryBtn.SetBounds(178, 250, 150, 36);
+                _secondaryBtn.SetBounds(UiScale.Px(178), UiScale.Px(250), UiScale.Px(150), UiScale.Px(36));
                 _secondaryBtn.Click += delegate(object s, EventArgs e)
                 {
                     DialogResult = DialogResult.No;
@@ -145,11 +145,11 @@ namespace ZapretGUI
             else if (hasTg)
             {
                 _primaryBtn.Text = WispStrings.UpdateActionOpenGitHub;
-                _primaryBtn.SetBounds(20, 250, 174, 36);
+                _primaryBtn.SetBounds(UiScale.Px(20), UiScale.Px(250), UiScale.Px(174), UiScale.Px(36));
                 _primaryBtn.Click += OnTelegramUpdateClick;
 
                 _secondaryBtn.Text = WispStrings.UpdateDialogCloseBtn;
-                _secondaryBtn.SetBounds(202, 250, 126, 36);
+                _secondaryBtn.SetBounds(UiScale.Px(202), UiScale.Px(250), UiScale.Px(126), UiScale.Px(36));
                 _secondaryBtn.Click += delegate(object s, EventArgs e)
                 {
                     DialogResult = DialogResult.No;
@@ -159,7 +159,7 @@ namespace ZapretGUI
             else
             {
                 _primaryBtn.Text = WispStrings.UpdateActionClose;
-                _primaryBtn.SetBounds(74, 250, 200, 36);
+                _primaryBtn.SetBounds(UiScale.Px(74), UiScale.Px(250), UiScale.Px(200), UiScale.Px(36));
                 _primaryBtn.Click += delegate(object s, EventArgs e)
                 {
                     DialogResult = DialogResult.OK;
@@ -209,11 +209,12 @@ namespace ZapretGUI
                 rightSf.Alignment = StringAlignment.Center;
                 rightSf.LineAlignment = StringAlignment.Center;
 
+                float s = UiScale.Factor;
                 for (int i = 0; i < 3; i++)
                 {
                     ComponentUpdateInfo info = _rows[i];
-                    float y = i * 52f;
-                    RectangleF card = new RectangleF(0.5f, y + 0.5f, _rowsPanel.Width - 1.5f, 46f);
+                    float y = i * 52f * s;
+                    RectangleF card = new RectangleF(0.5f, y + 0.5f, _rowsPanel.Width - 1.5f, 46f * s);
                     bool hov = (_hoverRow == i);
                     bool hasUpd = info != null && info.HasUpdate;
 
@@ -222,9 +223,9 @@ namespace ZapretGUI
                         ? Color.FromArgb(hov ? 225 : 155, UiTheme.OnlineMint)
                         : (hov ? UiTheme.SurfaceBorderStrong : UiTheme.SurfaceBorder);
 
-                    using (GraphicsPath cp = GraphicsHelper.CreateRoundedRect(card, 11f))
+                    using (GraphicsPath cp = GraphicsHelper.CreateRoundedRect(card, 11f * s))
                     using (SolidBrush cb = new SolidBrush(bg))
-                    using (Pen cpen = new Pen(br, hasUpd ? 1.2f : 1.0f))
+                    using (Pen cpen = new Pen(br, (hasUpd ? 1.2f : 1.0f) * s))
                     {
                         g.FillPath(cb, cp);
                         g.DrawPath(cpen, cp);
@@ -240,7 +241,7 @@ namespace ZapretGUI
                     }
                     using (SolidBrush db = new SolidBrush(dotColor))
                     {
-                        g.FillEllipse(db, 14f, y + 19.5f, 7.5f, 7.5f);
+                        g.FillEllipse(db, 14f * s, y + 19.5f * s, 7.5f * s, 7.5f * s);
                     }
 
                     string title = GetRowTitle(info, i);
@@ -251,8 +252,8 @@ namespace ZapretGUI
                     using (SolidBrush tb = new SolidBrush(UiTheme.TextPrimary))
                     using (SolidBrush sb = new SolidBrush(UiTheme.TextMuted))
                     {
-                        g.DrawString(title, _rowNameFont, tb, new RectangleF(30f, y + 5f, 166f, 19f), nearSf);
-                        g.DrawString(subText, _rowSubFont, sb, new RectangleF(30f, y + 24f, 172f, 16f), nearSf);
+                        g.DrawString(title, _rowNameFont, tb, new RectangleF(30f * s, y + 5f * s, 166f * s, 19f * s), nearSf);
+                        g.DrawString(subText, _rowSubFont, sb, new RectangleF(30f * s, y + 24f * s, 172f * s, 16f * s), nearSf);
                     }
 
                     // Right status badge
@@ -277,10 +278,10 @@ namespace ZapretGUI
                         }
                     }
 
-                    RectangleF badgeRect = new RectangleF(_rowsPanel.Width - 104f, y + 12f, 92f, 22f);
-                    using (GraphicsPath bp = GraphicsHelper.CreateRoundedRect(badgeRect, 7f))
+                    RectangleF badgeRect = new RectangleF(_rowsPanel.Width - 104f * s, y + 12f * s, 92f * s, 22f * s);
+                    using (GraphicsPath bp = GraphicsHelper.CreateRoundedRect(badgeRect, 7f * s))
                     using (SolidBrush bbg = new SolidBrush(Color.FromArgb(UiTheme.IsLight ? 28 : 34, badgeCol)))
-                    using (Pen bpen = new Pen(Color.FromArgb(110, badgeCol), 0.9f))
+                    using (Pen bpen = new Pen(Color.FromArgb(110, badgeCol), 0.9f * s))
                     using (SolidBrush btxt = new SolidBrush(badgeCol))
                     {
                         g.FillPath(bbg, bp);
@@ -293,8 +294,10 @@ namespace ZapretGUI
 
         private void OnRowsPanelMouseMove(object sender, MouseEventArgs e)
         {
-            int idx = e.Y / 52;
-            if (idx < 0 || idx > 2 || (e.Y % 52) > 46) idx = -1;
+            float stride = 52f * UiScale.Factor;
+            float cardH = 46f * UiScale.Factor;
+            int idx = (int)(e.Y / stride);
+            if (idx < 0 || idx > 2 || (e.Y - idx * stride) > cardH) idx = -1;
             if (idx != _hoverRow)
             {
                 _hoverRow = idx;
@@ -305,8 +308,10 @@ namespace ZapretGUI
         private void OnRowsPanelMouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
-            int idx = e.Y / 52;
-            if (idx < 0 || idx > 2 || (e.Y % 52) > 46) return;
+            float stride = 52f * UiScale.Factor;
+            float cardH = 46f * UiScale.Factor;
+            int idx = (int)(e.Y / stride);
+            if (idx < 0 || idx > 2 || (e.Y - idx * stride) > cardH) return;
             ComponentUpdateInfo info = _rows[idx];
             if (info == null) return;
             OpenSafeReleasePage(info.ReleaseUrl, info.RepoSlug);
@@ -475,15 +480,16 @@ namespace ZapretGUI
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
+            float s = UiScale.Factor;
             WispGhostVector.DrawGhost(
                 g,
-                22f,
-                19f,
-                20f,
+                22f * s,
+                19f * s,
+                20f * s,
                 Color.White,
                 Color.FromArgb(18, 18, 22),
                 true,
-                1.2f);
+                1.2f * s);
 
             using (Pen borderPen = new Pen(UiTheme.SurfaceBorder, 1f))
             {

@@ -9,8 +9,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace ZapretGUI
 {
@@ -75,7 +75,7 @@ namespace ZapretGUI
 
     public static class WispUpdater
     {
-        public const string AppVersion = "1.0.0";
+        public const string AppVersion = "1.0.1";
         public const string DefaultAppRepo = "etozhepizza/wisp-youtube-discord-telegram";
         public const string ZapretRepo = "Flowseal/zapret-discord-youtube";
         public const string TgWsRepo = "Flowseal/tg-ws-proxy";
@@ -699,6 +699,8 @@ namespace ZapretGUI
             ps.AppendLine("    Start-Sleep -Milliseconds 250");
             ps.AppendLine("}");
             ps.AppendLine("Start-Sleep -Milliseconds 250");
+            ps.AppendLine("Get-Process -Name 'winws2' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue");
+            ps.AppendLine("Start-Sleep -Milliseconds 150");
             ps.AppendLine("$srcExe = Join-Path $srcDir 'WISP.exe'");
             ps.AppendLine("$dstExe = Join-Path $dstDir 'WISP.exe'");
             ps.AppendLine("for ($r = 0; $r -lt 10; $r++) {");
@@ -718,6 +720,8 @@ namespace ZapretGUI
             ps.AppendLine("    }");
             ps.AppendLine("    $v = Join-Path $srcCore 'version.txt'");
             ps.AppendLine("    if (Test-Path $v) { Copy-Item -Path $v -Destination (Join-Path $dstCore 'version.txt') -Force }");
+            ps.AppendLine("    $tv = Join-Path $srcCore 'tgws-version.txt'");
+            ps.AppendLine("    if (Test-Path $tv) { Copy-Item -Path $tv -Destination (Join-Path $dstCore 'tgws-version.txt') -Force }");
             ps.AppendLine("    foreach ($k in $keepLists.Keys) { [System.IO.File]::WriteAllBytes((Join-Path $listsPath $k), $keepLists[$k]) }");
             ps.AppendLine("}");
             ps.AppendLine("if (Test-Path $dstExe) { Start-Process -FilePath $dstExe -WorkingDirectory $dstDir }");
