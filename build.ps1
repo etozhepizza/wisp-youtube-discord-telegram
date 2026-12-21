@@ -67,7 +67,11 @@ if ($CleanPortable -and (Test-Path $ReleaseIniPath)) {
     Remove-Item -Path $ReleaseIniPath -Force
 }
 
-Copy-Item -Path $OutExe -Destination (Join-Path $ReleaseDir "WISP.exe") -Force
+try {
+    Copy-Item -Path $OutExe -Destination (Join-Path $ReleaseDir "WISP.exe") -Force -ErrorAction Stop
+} catch {
+    Write-Warning ("Could not overwrite running personal binary {0} ({1}); continuing." -f (Join-Path $ReleaseDir "WISP.exe"), $_.Exception.Message)
+}
 $LicenseSrc = Join-Path $RootDir "LICENSE"
 if (Test-Path $LicenseSrc) {
     Copy-Item -Path $LicenseSrc -Destination (Join-Path $ReleaseDir "LICENSE") -Force
@@ -148,6 +152,7 @@ if ($PackageZip) {
         Remove-Item -Path $CleanBundleDir -Recurse -Force
     }
     Copy-Item -Path $ReleaseDir -Destination $CleanBundleDir -Recurse -Force
+    Copy-Item -Path $OutExe -Destination (Join-Path $CleanBundleDir "WISP.exe") -Force
 
     # Strip personal config and logs from clean GitHub release bundle
     Get-ChildItem -Path $CleanBundleDir -Recurse -File -Include "wisp.ini","*.log" | Remove-Item -Force
@@ -155,6 +160,16 @@ if ($PackageZip) {
     $ZipOut = Join-Path $GithubReleaseRoot ("WISP-v{0}.zip" -f $AppVersion)
     if (Test-Path $ZipOut) { Remove-Item -Path $ZipOut -Force }
     [System.IO.Compression.ZipFile]::CreateFromDirectory($CleanBundleDir, $ZipOut, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+
+    $VerifyZip = [System.IO.Compression.ZipFile]::OpenRead($ZipOut)
+    try {
+        $Leaked = $VerifyZip.Entries | Where-Object { $_.FullName -match '\.(ini|log|pdb)$' }
+        if ($Leaked) {
+            throw ("Release ZIP leak check failed: " + ($Leaked.FullName -join ", "))
+        }
+    } finally {
+        $VerifyZip.Dispose()
+    }
 
     $ZipHash = (Get-FileHash -Path $ZipOut -Algorithm SHA256).Hash.ToLowerInvariant()
     $ExeHash = (Get-FileHash -Path (Join-Path $CleanBundleDir "WISP.exe") -Algorithm SHA256).Hash.ToLowerInvariant()

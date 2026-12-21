@@ -13,7 +13,7 @@
 Нажмите одну кнопку для обхода **Discord и YouTube**, а если нужен **Telegram** — его прокси включается отдельно прямо на главном экране.
 
 <p>
-  <a href="https://github.com/etozhepizza/wisp-youtube-discord-telegram/releases/download/v1.0.0/WISP-v1.0.0.zip">
+  <a href="https://github.com/etozhepizza/wisp-youtube-discord-telegram/releases/download/v1.0.1/WISP-v1.0.1.zip">
     <img src="docs/media/btn_download.png" width="360" alt="Скачать WISP (ZIP)" />
   </a>
   <br />
@@ -42,7 +42,7 @@
 
 ## Установка и запуск
 
-1. [**Скачайте WISP-v1.0.0.zip**](https://github.com/etozhepizza/wisp-youtube-discord-telegram/releases/download/v1.0.0/WISP-v1.0.0.zip) — загрузка начнётся сразу, файл сохранится в папку **Загрузки**.
+1. [**Скачайте WISP-v1.0.1.zip**](https://github.com/etozhepizza/wisp-youtube-discord-telegram/releases/download/v1.0.1/WISP-v1.0.1.zip) — загрузка начнётся сразу, файл сохранится в папку **Загрузки**.
 2. **Распакуйте архив** в любую удобную папку (например, `C:\WISP\`). *Не запускайте программу прямо изнутри ZIP-архива.*
 3. **Запустите `WISP.exe` от имени администратора** — это нужно для работы сетевого драйвера `WinDivert`, который обрабатывает трафик.
 
