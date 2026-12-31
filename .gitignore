@@ -7,8 +7,13 @@
 *.ini
 *.log
 
-# External Flowseal Zapret runtime files & portable output bundle
+# External Flowseal Zapret runtime files & build output folders
+WISP/
 WISP-Portable/
+WISP-Release/
+WISP SKILL TEST/
+RELEASE/
+TEST/
 bin/
 lists/
 lua/
